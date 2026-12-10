@@ -70,7 +70,8 @@ main{padding:4px 16px 16px}
 .add-sum{font-size:13px;color:var(--sub)}
 .add-sum b{color:var(--red);font-weight:600}
 #formHost{padding:18px 18px 12px}
-#formHost .btns{position:sticky;bottom:calc(68px + var(--safe-b));background:#fff;margin:10px -18px 0;padding:10px 18px 6px;border-radius:0 0 var(--radius) var(--radius)}
+#formHost .btns{position:fixed;left:0;right:0;bottom:calc(62px + var(--safe-b));z-index:6;margin:0;padding:12px 20px 10px;background:linear-gradient(rgba(245,246,248,0),var(--bg) 35%)}
+#v-add{padding-bottom:70px}
 #formHost .amt-in{margin-bottom:12px}
 #formHost .cats{margin-bottom:12px}
 .fab{position:fixed;right:20px;bottom:calc(88px + var(--safe-b));width:58px;height:58px;border-radius:50%;
@@ -218,7 +219,6 @@ h2.sec{font-size:17px;margin:0 0 12px}
   <div class="amt-in"><input id="fAmt" class="num" inputmode="numeric" placeholder="0" autocomplete="off"><span>원</span></div>
   <p class="lbl">카테고리</p>
   <div class="cats" id="fCats"></div>
-  <div id="fSubWrap" class="hidden"><p class="lbl">소분류 <span style="color:var(--faint)">(선택)</span></p><div class="subs" id="fSubs"></div></div>
   <div class="field"><label for="fMemo">메모</label><input id="fMemo" maxlength="40" placeholder="예: 점심 김밥" autocomplete="off"></div>
   <div class="field date-field" id="fDateBox"><label for="fDate">날짜</label><span class="ph">오늘 <small>(바꾸려면 누르기)</small></span><input type="date" id="fDate"><button type="button" id="fDateClr" aria-label="오늘로">오늘로</button></div>
   <div class="btns">
@@ -325,7 +325,7 @@ const KEY = 'gagyebu.v1';
 const DEFAULT_CATS = {
   out: [['식비','🍚',['외식','배달','장보기','간식','커피','디저트','편의점']],['교통','🚌',['대중교통','택시','주유','주차·통행료']],
         ['쇼핑','🛍️',['의류','잡화','전자기기','온라인쇼핑','영화·공연','여행','취미','운동']],['생활','🧴',['생필품','미용','세탁']],['주거·통신','🏠',['월세·관리비','공과금','통신비','구독']],
-        ['의료','💊',['병원','약국']],['경조사','🎁',['축의금','조의금','선물']],['기타','📦',[]]],
+        ['건강','💊',[]],['경조사','🎁',['축의금','조의금','선물']],['기타','📦',[]]],
   in:  [['월급','💼',['기본급','상여금']],['용돈','💵',[]],['이자·환급','🏦',['이자','배당','환급']],['기타','📦',[]]]
 };
 // 3D 아이콘: Microsoft Fluent Emoji (MIT 라이선스), icons/ 폴더에 포함
@@ -344,7 +344,7 @@ const PALETTE = ['#3182f6','#f04452','#ffb31a','#00b386','#8b5cf6','#ff7a45','#1
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 function load(){
   try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.tx)) return migrate(d); }catch(e){}
-  return { v:4, tx:[], budget:0, cats:{
+  return { v:5, tx:[], budget:0, cats:{
     out: DEFAULT_CATS.out.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)})),
     in:  DEFAULT_CATS.in.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)}))
   }};
@@ -379,6 +379,11 @@ function migrate(d){
     d.cats.in = (d.cats.in||[]).filter(c=>c.name!=='부수입');
     d.v = 4;
   }
+  if(d.v < 5){ // 사용자 요청: 소분류 기능 삭제, '의료' → '건강'
+    ['out','in'].forEach(t=> (d.cats[t]||[]).forEach(c=>{ c.subs = []; if(t==='out' && c.name==='의료') c.name='건강'; }));
+    d.tx.forEach(t=>{ delete t.sub; delete t.subName; if(t.catName==='의료') t.catName='건강'; });
+    d.v = 5;
+  }
   return d;
 }
 let db = load();
@@ -397,17 +402,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 
 const now = new Date();
 let cur = { y: now.getFullYear(), m: now.getMonth() };
-let view = 'add', filter = 'all', catTab = 'out', statType = 'out', openStat = null, openSet = null;
+let view = 'add', filter = 'all', catTab = 'out', statType = 'out';
 
 function catOf(t){
   const list = db.cats[t.type] || [];
   return list.find(c=>c.id===t.cat) || {name: t.catName || '기타', emoji: t.catEmoji || '📦', id:t.cat};
-}
-function subOf(t){
-  if(!t.sub) return null;
-  const c = (db.cats[t.type]||[]).find(c=>c.id===t.cat);
-  const s = c && (c.subs||[]).find(s=>s.id===t.sub);
-  return s ? s.name : (t.subName || null);
 }
 function catColor(type, id){
   const i = (db.cats[type]||[]).findIndex(c=>c.id===id);
@@ -477,7 +476,7 @@ function renderList(){
         const c = catOf(t); const col = catColor(t.type,t.cat);
         return `<button class="tx" data-id="${t.id}">
           <div class="ic">${icon(c.emoji)}</div>
-          <div class="mid"><div class="t1">${esc(t.memo || subOf(t) || c.name)}</div><div class="t2">${esc(c.name)}${subOf(t)?' · '+esc(subOf(t)):''}</div></div>
+          <div class="mid"><div class="t1">${esc(t.memo || c.name)}</div><div class="t2">${esc(c.name)}</div></div>
           <div class="amt num ${t.type==='in'?'in':''}">${t.type==='in'?'+':'-'}${won(t.amount)}</div></button>`;
       }).join('') + `</div>`;
   }).join('');
@@ -490,7 +489,7 @@ function renderStats(){
   const txs = monthTx(cur.y,cur.m).filter(t=>t.type===statType);
   const total = txs.reduce((a,t)=>a+t.amount,0);
   const by = {};
-  txs.forEach(t=>{ const g=(by[t.cat] ||= {amt:0,n:0,t,subs:{}}); g.amt+=t.amount; g.n++; const sn=subOf(t)||'소분류 없음'; g.subs[sn]=(g.subs[sn]||0)+t.amount; });
+  txs.forEach(t=>{ const g=(by[t.cat] ||= {amt:0,n:0,t}); g.amt+=t.amount; g.n++; });
   const rows = Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt);
   const d = $('#donut');
   if(!total){ d.innerHTML = `<div class="empty" style="padding:30px 0">이 달의 ${word} 기록이 없어요</div>`; }
@@ -509,13 +508,10 @@ function renderStats(){
       <div class="legend">${top.map(([id,v])=>{const c=catOf(v.t);return `<div><i style="background:${catColor(statType,id)}"></i><span>${esc(c.name)}</span><span>${Math.round(v.amt/total*100)}%</span></div>`}).join('')}</div>
     </div>` + `<div style="margin-top:14px">` + rows.map(([id,v])=>{
       const c=catOf(v.t); const col=catColor(statType,id); const p=v.amt/total*100;
-      const subs = Object.entries(v.subs).sort((a,b)=>b[1]-a[1]);
-      const open = openStat===id;
-      return `<button class="catrow ${open?'open':''}" data-sc="${id}"><div class="ic">${icon(c.emoji)}</div><div class="mid">
+      return `<div class="catrow"><div class="ic">${icon(c.emoji)}</div><div class="mid">
         <div class="nm"><span>${esc(c.name)}</span><span class="num">${won(v.amt)}</span></div>
         <div class="pb"><i style="width:${p}%;background:${col}"></i></div>
-        <div class="pc">${p.toFixed(1)}% · ${v.n}건</div></div><span class="chev">›</span></button>` +
-        (open ? `<div class="subrows">${subs.map(([n,a])=>`<div><span>${esc(n)}</span><b class="num">${won(a)} <span style="color:var(--sub);font-weight:400">${Math.round(a/v.amt*100)}%</span></b></div>`).join('')}</div>` : '');
+        <div class="pc">${p.toFixed(1)}% · ${v.n}건</div></div></div>`;
     }).join('') + `</div>`;
   }
 
@@ -545,17 +541,13 @@ function renderSettings(){
   $('#budgetVal').textContent = db.budget>0 ? won(db.budget) : '설정 안 함';
   $$('#catSeg button').forEach(b=>b.classList.toggle('on', b.dataset.t===catTab));
   $('#catList').innerHTML = db.cats[catTab].map(c=>{
-    const subs=c.subs||[], open=openSet===c.id;
-    return `<div class="cat-edit"><div class="ic">${icon(c.emoji)}</div>
-      <button class="nm" data-open="${c.id}" style="flex:1;width:auto;height:auto;font-size:15px;color:var(--text)">${esc(c.name)}<small>${subs.length?subs.map(x=>esc(x.name)).join(' · '):'소분류 없음'} ${open?'▴':'▾'}</small></button>
-      <button data-del="${c.id}" aria-label="삭제">×</button></div>` +
-      (open ? `<div class="sub-edit"><div class="subs">${subs.map(x=>`<button class="chip" data-subdel="${x.id}">${esc(x.name)}<i>×</i></button>`).join('')}</div>
-        <div class="addcat"><input class="name" id="newSub" maxlength="10" placeholder="소분류 이름"><button id="addSub">추가</button></div></div>` : '');
+    return `<div class="cat-edit"><div class="ic">${icon(c.emoji)}</div><div class="nm">${esc(c.name)}</div>
+      <button data-del="${c.id}" aria-label="삭제">×</button></div>`;
   }).join('');
 }
 
 /* ---------- 입력 시트 ---------- */
-let editing = null, fType = 'out', fCat = null, fSub = null;
+let editing = null, fType = 'out', fCat = null;
 function renderAddSum(){
   const today = ymd(new Date()), mk = today.slice(0,7);
   let td=0, mo=0; db.tx.forEach(t=>{ if(t.type!=='out') return; if(t.date===today) td+=t.amount; if(t.date.startsWith(mk)) mo+=t.amount; });
@@ -563,7 +555,7 @@ function renderAddSum(){
 }
 // 첫 화면 입력칸을 새로 비워요 (지출/수입 선택과 날짜는 유지)
 function resetForm(keep){
-  editing = null; fCat = null; fSub = null;
+  editing = null; fCat = null;
   if(!keep) fType = 'out';
   $('#fDate').value = ''; syncDate();
   $('#fAmt').value = ''; $('#fMemo').value = '';
@@ -575,7 +567,6 @@ function openSheet(tx){
   editing = tx || null;
   fType = tx ? tx.type : 'out';
   fCat = tx ? tx.cat : null;
-  fSub = tx ? (tx.sub||null) : null;
   $('#fAmt').value = tx ? tx.amount.toLocaleString('ko-KR') : '';
   const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
   $('#fDate').value = tx ? tx.date : ''; syncDate();
@@ -593,10 +584,6 @@ function drawSheet(){
   const list = db.cats[fType];
   if(!list.some(c=>c.id===fCat)) fCat = null;
   $('#fCats').innerHTML = list.map(c=>`<button data-c="${c.id}" class="${c.id===fCat?'on':''}">${icon(c.emoji)}<span>${esc(c.name)}</span></button>`).join('');
-  const cat = list.find(c=>c.id===fCat), subs = (cat && cat.subs) || [];
-  if(!subs.some(s=>s.id===fSub)) fSub = null;
-  $('#fSubWrap').classList.toggle('hidden', !subs.length);
-  $('#fSubs').innerHTML = subs.map(s=>`<button data-s="${s.id}" class="chip ${s.id===fSub?'on':''}">${esc(s.name)}</button>`).join('');
   validate();
 }
 const amtVal = () => parseInt($('#fAmt').value.replace(/[^0-9]/g,''),10) || 0;
@@ -611,13 +598,11 @@ $('#fDate').addEventListener('change', ()=>{ syncDate(); validate(); });
 $('#fDate').addEventListener('input', syncDate);
 $('#fDateClr').addEventListener('click', ()=>{ $('#fDate').value=''; syncDate(); });
 $('#typeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fType=b.dataset.t; drawSheet(); });
-$('#fCats').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; if(fCat!==b.dataset.c) fSub=null; fCat=b.dataset.c; drawSheet(); });
-$('#fSubs').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fSub = fSub===b.dataset.s ? null : b.dataset.s; drawSheet(); });
+$('#fCats').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fCat=b.dataset.c; drawSheet(); });
 $('#dim').addEventListener('click', closeSheet);
 $('#fSave').addEventListener('click', ()=>{
   const c = db.cats[fType].find(x=>x.id===fCat);
-  const sb = fSub && (c.subs||[]).find(x=>x.id===fSub);
-  const data = { type:fType, amount:amtVal(), cat:fCat, catName:c.name, catEmoji:c.emoji, sub: sb?sb.id:null, subName: sb?sb.name:null, date:$('#fDate').value || ymd(new Date()), memo:$('#fMemo').value.trim() };
+  const data = { type:fType, amount:amtVal(), cat:fCat, catName:c.name, catEmoji:c.emoji, date:$('#fDate').value || ymd(new Date()), memo:$('#fMemo').value.trim() };
   if(editing){ Object.assign(editing, data); save(); toast('수정했어요'); closeSheet(); render(); return; }
   db.tx.push({ id:uid(), created:Date.now(), ...data }); save();
   const [y,m] = data.date.split('-').map(Number); cur = {y, m:m-1};
@@ -655,20 +640,9 @@ $('#setBudget').addEventListener('click', async ()=>{
   const v = await ask('한 달 지출 예산 (비우면 해제)', {value: db.budget ? db.budget.toLocaleString('ko-KR') : ''});
   if(v===null) return; db.budget = parseInt(String(v).replace(/[^0-9]/g,''),10)||0; save(); render();
 });
-$('#catSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; catTab=b.dataset.t; openSet=null; renderSettings(); });
-$('#statSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; statType=b.dataset.t; openStat=null; renderStats(); });
-$('#donut').addEventListener('click', e=>{ const b=e.target.closest('[data-sc]'); if(!b) return; openStat = openStat===b.dataset.sc ? null : b.dataset.sc; renderStats(); });
+$('#catSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; catTab=b.dataset.t; renderSettings(); });
+$('#statSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; statType=b.dataset.t; renderStats(); });
 $('#catList').addEventListener('click', async e=>{
-  const o=e.target.closest('[data-open]');
-  if(o){ openSet = openSet===o.dataset.open ? null : o.dataset.open; renderSettings(); return; }
-  const cat=db.cats[catTab].find(x=>x.id===openSet);
-  const sd=e.target.closest('[data-subdel]');
-  if(sd && cat){ const sb=cat.subs.find(x=>x.id===sd.dataset.subdel);
-    if(!await ask(`'${sb.name}' 소분류를 삭제할까요?\n기존 내역은 그대로 남아요.`,{ok:'삭제',danger:true})) return;
-    cat.subs=cat.subs.filter(x=>x!==sb); save(); renderSettings(); return; }
-  if(e.target.closest('#addSub') && cat){ const n=$('#newSub').value.trim(); if(!n){ toast('이름을 입력하세요'); return; }
-    if(cat.subs.some(x=>x.name===n)){ toast('이미 있는 이름이에요'); return; }
-    cat.subs.push({id:uid(),name:n}); save(); renderSettings(); toast('추가했어요'); setTimeout(()=>$('#newSub')&&$('#newSub').focus(),30); return; }
   const b=e.target.closest('[data-del]'); if(!b) return;
   const list=db.cats[catTab]; if(list.length<=1){ toast('카테고리는 하나 이상 있어야 해요'); return; }
   const c=list.find(x=>x.id===b.dataset.del);
@@ -694,8 +668,8 @@ function download(name, text, type){
 }
 $('#exportJson').addEventListener('click', ()=> download(`가계부-백업-${ymd(new Date())}.json`, JSON.stringify(db), 'application/json'));
 $('#exportCsv').addEventListener('click', ()=>{
-  const rows=[['날짜','구분','카테고리','소분류','금액','메모']].concat(
-    [...db.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date, t.type==='in'?'수입':'지출', catOf(t).name, subOf(t)||'', t.amount, t.memo||'']));
+  const rows=[['날짜','구분','카테고리','금액','메모']].concat(
+    [...db.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date, t.type==='in'?'수입':'지출', catOf(t).name, t.amount, t.memo||'']));
   const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   download(`가계부-${ymd(new Date())}.csv`, csv, 'text/csv');
 });
