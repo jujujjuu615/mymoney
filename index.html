@@ -616,14 +616,16 @@ const DAILY = [
   '오늘 쓴 돈이 오늘의 행복이었다면 그걸로 충분해요',
 ];
 // 진동: 안드로이드는 vibrate, 아이폰(iOS 18 이상)은 스위치 체크박스를 눌러 햅틱을 내요
+function tick(){ try{ $('#hapticLbl').click(); }catch(e){} }
+// 다다닥: 짧은 햅틱을 연달아 울려요
 function haptic(){
-  try{ if(navigator.vibrate){ navigator.vibrate([25,50,25]); return; } }catch(e){}
-  try{ $('#hapticLbl').click(); }catch(e){}
+  try{ if(navigator.vibrate){ navigator.vibrate([18,45,18,45,18,45,18,45,30]); return; } }catch(e){}
+  tick(); [55,110,165,220,300].forEach(ms=>setTimeout(tick, ms));
 }
 const RAIN = ['red_heart','pink_heart','sparkling_heart','growing_heart','money_bag','dollar_banknote','coin','money_with_wings','sparkles'];
 let celeTimer = null;
 function celebrate(t, cat){
-  haptic(); setTimeout(haptic, 180);
+  haptic();
   const c = $('#cele'); c.classList.remove('hidden','out');
   $('#celeTop').src = t.type==='in' ? 'icons/money_bag.png' : 'icons/party_popper.png';
   $('#celeKind').textContent = t.type==='in' ? '수입 기록 완료!' : '지출 기록 완료!';
