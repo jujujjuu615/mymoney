@@ -56,7 +56,8 @@ main{padding:4px 16px 16px}
 .day-h{display:flex;justify-content:space-between;padding:10px 18px 4px;font-size:13px;color:var(--sub)}
 .tx{display:flex;align-items:center;gap:12px;padding:10px 18px;width:100%;text-align:left}
 .tx:active{background:#f2f4f6}
-.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:none}
+.ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:20px;flex:none;background:#f2f4f6}
+.ic img{width:30px;height:30px}
 .tx .mid{flex:1;min-width:0}
 .tx .t1{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .t2{font-size:12px;color:var(--sub);margin-top:2px}
@@ -70,8 +71,6 @@ main{padding:4px 16px 16px}
 .add-sum b{color:var(--red);font-weight:600}
 #formHost{padding:18px 18px 12px}
 #formHost .btns{position:sticky;bottom:calc(68px + var(--safe-b));background:#fff;margin:10px -18px 0;padding:10px 18px 6px;border-radius:0 0 var(--radius) var(--radius)}
-#formHost .cats button{padding:6px 2px}
-#formHost .cats button .e{font-size:20px}
 #formHost .amt-in{margin-bottom:12px}
 #formHost .cats{margin-bottom:12px}
 .fab{position:fixed;right:20px;bottom:calc(88px + var(--safe-b));width:58px;height:58px;border-radius:50%;
@@ -126,10 +125,18 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .amt-in input{border:0;outline:0;font-size:30px;font-weight:700;width:100%;padding:0;background:none}
 .amt-in span{font-size:22px;font-weight:600;color:var(--sub)}
 .lbl{font-size:13px;color:var(--sub);margin:0 0 8px}
-.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
-.cats button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:12px;font-size:12px;border:1.5px solid transparent}
-.cats button .e{font-size:22px}
-.cats button.on{border-color:var(--blue);background:var(--blue-soft)}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.cats button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 4px 12px;border-radius:18px;font-size:14px;color:var(--sub);
+  background:#f2f4f6;border:2px solid transparent;transition:background .15s,border-color .15s}
+.cats button img{width:46px;height:46px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.08))}
+.cats button .e{font-size:38px;line-height:46px;height:46px}
+.cats button:active{transform:scale(.97)}
+.cats button.on{border-color:var(--blue);background:var(--blue-soft);color:var(--text)}
+.iconpick{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;margin-top:8px;scrollbar-width:none}
+.iconpick::-webkit-scrollbar{display:none}
+.iconpick button{flex:none;width:48px;height:48px;border-radius:14px;background:#f2f4f6;display:grid;place-items:center;border:2px solid transparent}
+.iconpick button img{width:32px;height:32px}
+.iconpick button.on{border-color:var(--blue);background:var(--blue-soft)}
 .field{display:flex;align-items:center;gap:10px;background:#f2f4f6;border-radius:12px;padding:0 14px;margin-bottom:10px;height:48px}
 .field label{font-size:14px;color:var(--sub);width:36px;flex:none}
 .field input{flex:1;border:0;background:none;outline:0;height:100%;min-width:0}
@@ -146,6 +153,8 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .cat-edit button{color:var(--faint);font-size:20px;width:32px;height:32px}
 .addcat{display:flex;gap:8px;margin-top:10px}
 .addcat input{width:52px;min-width:0;flex:none;text-align:center}
+.addcat{align-items:center}
+.addcat button{height:42px}
 .addcat input,.addcat select{background:#f2f4f6;border:0;border-radius:10px;height:42px;padding:0 10px;outline:0}
 .addcat input.name{flex:1 1 0;text-align:left;width:auto}
 .addcat button{flex:none;background:var(--text);color:#fff;border-radius:10px;padding:0 14px;font-size:14px;font-weight:600}
@@ -274,10 +283,10 @@ h2.sec{font-size:17px;margin:0 0 12px}
       </div>
       <div id="catList"></div>
       <div class="addcat">
-        <input id="newEmoji" maxlength="2" placeholder="😀" aria-label="이모지">
         <input id="newName" class="name" maxlength="10" placeholder="새 카테고리 이름">
         <button id="addCat">추가</button>
       </div>
+      <div class="iconpick" id="iconPick" aria-label="아이콘 고르기"></div>
     </div>
     <div class="card">
       <h2 class="sec">데이터</h2>
@@ -319,6 +328,12 @@ const DEFAULT_CATS = {
         ['의료','💊',['병원','약국']],['경조사','🎁',['축의금','조의금','선물']],['기타','📦',[]]],
   in:  [['월급','💼',['기본급','상여금']],['용돈','💵',[]],['이자·환급','🏦',['이자','배당','환급']],['기타','📦',[]]]
 };
+// 3D 아이콘: Microsoft Fluent Emoji (MIT 라이선스), icons/ 폴더에 포함
+const ICONS = {'🍚':'cooked_rice','🚌':'bus','🛍':'shopping_bags','🧴':'lotion_bottle','🏠':'house','💊':'pill','🎁':'wrapped_gift','📦':'package',
+  '💼':'briefcase','💵':'dollar_banknote','🏦':'bank','☕':'hot_beverage','🎬':'clapper_board','💡':'light_bulb','🏷':'label','🐶':'dog_face','🐱':'cat_face',
+  '🚗':'automobile','✈':'airplane','📚':'books','🎮':'video_game','💄':'lipstick','📱':'mobile_phone','💻':'laptop','🏥':'hospital','🎓':'graduation_cap',
+  '💰':'money_bag','🍺':'beer_mug','🍔':'hamburger','🧾':'receipt','⚽':'soccer_ball','💳':'credit_card','🌱':'seedling','🎵':'musical_note','💸':'money_with_wings','🪙':'coin'};
+const icon = e => { const k = String(e||'').replace(/\uFE0F/g,''); return ICONS[k] ? `<img src="icons/${ICONS[k]}.png" alt="" draggable="false">` : `<span class="e">${esc(e||'🏷️')}</span>`; };
 const mkSubs = names => names.map(name=>({id:uid(),name}));
 // 예전 버전에만 있던 카테고리의 소분류 (v1 → v2 변환용)
 const LEGACY_SUBS = { '식비':['외식','배달','장보기','간식'], '카페·간식':['커피','디저트','편의점'], '쇼핑':['의류','잡화','전자기기','온라인쇼핑'], '문화·여가':['영화·공연','여행','취미','운동'] };
@@ -461,7 +476,7 @@ function renderList(){
       g.map(t=>{
         const c = catOf(t); const col = catColor(t.type,t.cat);
         return `<button class="tx" data-id="${t.id}">
-          <div class="ic" style="background:${col}1f">${esc(c.emoji)}</div>
+          <div class="ic">${icon(c.emoji)}</div>
           <div class="mid"><div class="t1">${esc(t.memo || subOf(t) || c.name)}</div><div class="t2">${esc(c.name)}${subOf(t)?' · '+esc(subOf(t)):''}</div></div>
           <div class="amt num ${t.type==='in'?'in':''}">${t.type==='in'?'+':'-'}${won(t.amount)}</div></button>`;
       }).join('') + `</div>`;
@@ -496,7 +511,7 @@ function renderStats(){
       const c=catOf(v.t); const col=catColor(statType,id); const p=v.amt/total*100;
       const subs = Object.entries(v.subs).sort((a,b)=>b[1]-a[1]);
       const open = openStat===id;
-      return `<button class="catrow ${open?'open':''}" data-sc="${id}"><div class="ic" style="background:${col}1f">${esc(c.emoji)}</div><div class="mid">
+      return `<button class="catrow ${open?'open':''}" data-sc="${id}"><div class="ic">${icon(c.emoji)}</div><div class="mid">
         <div class="nm"><span>${esc(c.name)}</span><span class="num">${won(v.amt)}</span></div>
         <div class="pb"><i style="width:${p}%;background:${col}"></i></div>
         <div class="pc">${p.toFixed(1)}% · ${v.n}건</div></div><span class="chev">›</span></button>` +
@@ -531,7 +546,7 @@ function renderSettings(){
   $$('#catSeg button').forEach(b=>b.classList.toggle('on', b.dataset.t===catTab));
   $('#catList').innerHTML = db.cats[catTab].map(c=>{
     const subs=c.subs||[], open=openSet===c.id;
-    return `<div class="cat-edit"><div class="ic" style="background:${catColor(catTab,c.id)}1f">${esc(c.emoji)}</div>
+    return `<div class="cat-edit"><div class="ic">${icon(c.emoji)}</div>
       <button class="nm" data-open="${c.id}" style="flex:1;width:auto;height:auto;font-size:15px;color:var(--text)">${esc(c.name)}<small>${subs.length?subs.map(x=>esc(x.name)).join(' · '):'소분류 없음'} ${open?'▴':'▾'}</small></button>
       <button data-del="${c.id}" aria-label="삭제">×</button></div>` +
       (open ? `<div class="sub-edit"><div class="subs">${subs.map(x=>`<button class="chip" data-subdel="${x.id}">${esc(x.name)}<i>×</i></button>`).join('')}</div>
@@ -577,7 +592,7 @@ function drawSheet(){
   $$('#typeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.t===fType));
   const list = db.cats[fType];
   if(!list.some(c=>c.id===fCat)) fCat = null;
-  $('#fCats').innerHTML = list.map(c=>`<button data-c="${c.id}" class="${c.id===fCat?'on':''}"><span class="e">${esc(c.emoji)}</span>${esc(c.name)}</button>`).join('');
+  $('#fCats').innerHTML = list.map(c=>`<button data-c="${c.id}" class="${c.id===fCat?'on':''}">${icon(c.emoji)}<span>${esc(c.name)}</span></button>`).join('');
   const cat = list.find(c=>c.id===fCat), subs = (cat && cat.subs) || [];
   if(!subs.some(s=>s.id===fSub)) fSub = null;
   $('#fSubWrap').classList.toggle('hidden', !subs.length);
@@ -660,11 +675,15 @@ $('#catList').addEventListener('click', async e=>{
   if(!await ask(`'${c.name}' 카테고리를 삭제할까요?\n기존 내역은 그대로 남아요.`,{ok:'삭제',danger:true})) return;
   db.cats[catTab]=list.filter(x=>x!==c); save(); renderSettings();
 });
+let pickEmoji = '🏷️';
+function drawPicker(){ $('#iconPick').innerHTML = Object.keys(ICONS).map(k=>`<button data-e="${k}" class="${k===pickEmoji.replace(/\uFE0F/g,'')?'on':''}">${icon(k)}</button>`).join(''); }
+$('#iconPick').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; pickEmoji=b.dataset.e; drawPicker(); });
+drawPicker();
 $('#addCat').addEventListener('click', ()=>{
   const name=$('#newName').value.trim(); if(!name){ toast('이름을 입력하세요'); return; }
   if(db.cats[catTab].some(c=>c.name===name)){ toast('이미 있는 이름이에요'); return; }
-  db.cats[catTab].push({id:uid(),name,emoji:$('#newEmoji').value.trim()||'🏷️',subs:[]}); save();
-  $('#newName').value=''; $('#newEmoji').value=''; renderSettings(); toast('추가했어요');
+  db.cats[catTab].push({id:uid(),name,emoji:pickEmoji,subs:[]}); save();
+  $('#newName').value=''; renderSettings(); toast('추가했어요');
 });
 
 function download(name, text, type){
