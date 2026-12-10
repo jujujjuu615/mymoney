@@ -107,9 +107,12 @@ main{padding:4px 16px 16px}
 #formHost .btns{position:fixed;left:0;right:0;bottom:calc(62px + var(--safe-b));z-index:6;margin:0;padding:12px 20px 10px;background:linear-gradient(rgba(245,246,248,0),var(--bg) 35%)}
 #v-add{padding-bottom:70px}
 #formHost .amt-in{margin-bottom:6px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}
+.quick button{padding:8px 14px;border-radius:999px;background:#fff;border:1.5px solid #e5e8eb;font-size:14px;color:var(--sub)}
+.quick button.on{border-color:var(--blue);background:var(--blue-soft);color:var(--blue);font-weight:600}
 .amt-ko{min-height:20px;font-size:14px;color:var(--blue);font-weight:600;margin:0 0 12px 2px}
 .amt-in input::placeholder{color:#c5cbd2;font-weight:600}
-#formHost .cats{margin-bottom:12px}
+#formHost .cats{margin-bottom:30px}
 .fab{position:fixed;right:20px;bottom:calc(88px + var(--safe-b));width:58px;height:58px;border-radius:50%;
   background:var(--blue);color:#fff;font-size:30px;box-shadow:0 6px 20px rgba(49,130,246,.4);z-index:6;display:grid;place-items:center}
 .fab:active{transform:scale(.95)}
@@ -251,11 +254,11 @@ h2.sec{font-size:17px;margin:0 0 12px}
     <button class="on out" data-t="out">지출</button>
     <button class="in" data-t="in">수입</button>
   </div>
-  <p class="lbl">카테고리</p>
   <div class="cats" id="fCats"></div>
   <div class="amt-in"><input id="fAmt" class="num" inputmode="numeric" placeholder="금액 입력" autocomplete="off"><span>원</span></div>
   <div class="amt-ko" id="fAmtKo"></div>
   <div class="field"><label for="fMemo">메모</label><input id="fMemo" maxlength="40" placeholder="예: 점심 김밥" autocomplete="off"></div>
+  <div class="quick" id="fQuick"></div>
   <div class="field date-field" id="fDateBox"><label for="fDate">날짜</label><span class="ph">오늘 <small>(바꾸려면 누르기)</small></span><input type="date" id="fDate"><button type="button" id="fDateClr" aria-label="오늘로">오늘로</button></div>
   <div class="btns">
     <button class="btn ghost hidden" id="fDel">삭제</button>
@@ -706,7 +709,12 @@ function koWon(n){
   const eok = Math.floor(n/1e8), man = Math.floor(n%1e8/1e4), rest = n%1e4, f = x=>x.toLocaleString('ko-KR');
   return [eok?f(eok)+'억':'', man?f(man)+'만':'', rest?f(rest):''].filter(Boolean).join(' ') + '원';
 }
-function validate(){ $('#fSave').disabled = !(amtVal()>0 && fCat); $('#fAmtKo').textContent = koWon(amtVal()); }
+// 메모 빠른 선택 (누르면 메모에 들어가고, 다시 누르면 지워져요)
+const QUICK_MEMOS = ['회사점심'];
+function drawQuick(){ const m=$('#fMemo').value.trim(); $('#fQuick').innerHTML = QUICK_MEMOS.map(q=>`<button type="button" data-q="${esc(q)}" class="${m===q?'on':''}">${esc(q)}</button>`).join(''); }
+$('#fQuick').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const m=$('#fMemo'); m.value = m.value.trim()===b.dataset.q ? '' : b.dataset.q; drawQuick(); });
+$('#fMemo').addEventListener('input', drawQuick);
+function validate(){ drawQuick(); $('#fSave').disabled = !(amtVal()>0 && fCat); $('#fAmtKo').textContent = koWon(amtVal()); }
 // 날짜는 선택: 비워 두면 저장할 때 오늘 날짜로 들어가요
 function syncDate(){ $('#fDateBox').classList.toggle('has', !!$('#fDate').value); }
 
