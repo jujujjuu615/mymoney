@@ -193,6 +193,12 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .cat-edit{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .cat-edit .nm{flex:1;font-size:15px}
 .cat-edit button{color:var(--faint);font-size:20px;width:32px;height:32px}
+.cat-edit{cursor:pointer}.cat-edit .chev{color:var(--faint);font-size:14px}
+.cat-edit.open{border-bottom:0}
+.tag-edit{padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.tag-edit .quick{margin:0 0 8px}
+.tag-edit .quick b{font-weight:400;color:var(--faint);margin-left:2px}
+.tag-edit .addcat{margin-top:0}
 .addcat{display:flex;gap:8px;margin-top:10px}
 .addcat input{width:52px;min-width:0;flex:none;text-align:center}
 .addcat{align-items:center}
@@ -260,7 +266,7 @@ h2.sec{font-size:17px;margin:0 0 12px}
   <div class="amt-in"><input id="fAmt" class="num" inputmode="numeric" placeholder="금액 입력" autocomplete="off"><span>원</span></div>
   <div class="amt-ko" id="fAmtKo"></div>
   <div class="quick" id="fQuick"></div>
-  <div class="field"><label for="fMemo">메모</label><input id="fMemo" maxlength="40" placeholder="선택 · 예: 점심 김밥" autocomplete="off"></div>
+  <div class="field"><label for="fMemo">메모</label><input id="fMemo" maxlength="40" placeholder="예: 김밥 (선택)" autocomplete="off"></div>
   <div class="field date-field" id="fDateBox"><label for="fDate">날짜</label><span class="ph">오늘 <small>(바꾸려면 누르기)</small></span><input type="date" id="fDate"><button type="button" id="fDateClr" aria-label="오늘로">오늘로</button></div>
   <div class="btns">
     <button class="btn ghost hidden" id="fDel">삭제</button>
@@ -396,12 +402,23 @@ const MERGES = [['카페·간식','식비'],['문화·여가','쇼핑']];
 const PALETTE = ['#3182f6','#f04452','#ffb31a','#00b386','#8b5cf6','#ff7a45','#14b8c4','#e05aa8','#7f8c9a','#9cc63b','#5b6cff','#c08a52'];
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const TAG_SETS = {
+  out: { '식비':[['회사','office'],['카페','cup'],['장보기','cart'],['배달','bike']],
+         '교통':[['대중교통','bus'],['택시','car']],
+         '쇼핑':[['온라인','globe'],['옷','shirt'],['선물','gift']],
+         '생활':[['생필품','box'],['미용','scissors'],['구독','repeat']],
+         '주거·통신':[['월세','home'],['공과금','bolt'],['통신비','phone']],
+         '건강':[['병원','cross'],['약국','pill'],['운동','dumbbell']],
+         '경조사':[['축의금','heart'],['조의금','flower'],['선물','gift']],
+         '기타':[['회사','office'],['수수료','receipt'],['카드','card']] },
+  in:  {} // 사용자 요청: 수입 태그는 모두 삭제
+};
 function load(){
   try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.tx)) return migrate(d); }catch(e){}
-  return { v:6, tx:[], budget:0, cats:{
+  return migrate({ v:6, tx:[], budget:0, cats:{
     out: DEFAULT_CATS.out.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)})),
     in:  DEFAULT_CATS.in.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)}))
-  }};
+  }});
 }
 // v1 → v2: 기존 카테고리에 소분류 칸을 붙여요 (기본 카테고리 이름이면 기본 소분류도 채워요)
 function migrate(d){
@@ -441,6 +458,10 @@ function migrate(d){
   if(d.v < 6){ // '회사'는 메모가 아니라 태그: 메모가 회사/회사점심인 식비 기록을 태그로 옮겨요
     d.tx.forEach(t=>{ if(!Array.isArray(t.tags)) t.tags=[]; if(t.catName==='식비' && (t.memo==='회사' || t.memo==='회사점심')){ t.tags=['회사']; t.memo=''; } });
     d.v = 6;
+  }
+  if(d.v < 7){ // 추천 태그를 카테고리마다 저장해서 설정에서 고칠 수 있게 (식비 '배달' 맨 뒤, 교통 '주유' 삭제, 수입 태그 없음)
+    ['out','in'].forEach(t=> (d.cats[t]||[]).forEach(c=>{ if(!Array.isArray(c.tags)) c.tags = ((TAG_SETS[t]||{})[c.name]||[]).map(x=>[...x]); }));
+    d.v = 7;
   }
   return d;
 }
@@ -599,8 +620,11 @@ function renderSettings(){
   $('#budgetVal').textContent = db.budget>0 ? won(db.budget) : '설정 안 함';
   $$('#catSeg button').forEach(b=>b.classList.toggle('on', b.dataset.t===catTab));
   $('#catList').innerHTML = db.cats[catTab].map(c=>{
-    return `<div class="cat-edit"><div class="ic">${icon(c.emoji)}</div><div class="nm">${esc(c.name)}</div>
-      <button data-del="${c.id}" aria-label="삭제">×</button></div>`;
+    const tg = c.tags||[], open = openCat===c.id;
+    return `<div class="cat-edit${open?' open':''}" data-open="${c.id}"><div class="ic">${icon(c.emoji)}</div><div class="nm">${esc(c.name)}<small>${tg.length?'태그 '+tg.map(x=>esc(x[0])).join(' · '):'태그 없음'}</small></div>
+      <span class="chev">${open?'⌃':'⌄'}</span><button data-del="${c.id}" aria-label="삭제">×</button></div>`
+      + (open ? `<div class="tag-edit"><div class="quick">${tg.map((x,i)=>`<button type="button" data-tdel="${i}">${svg(x[1])}${esc(x[0])}<b>×</b></button>`).join('')}</div>
+      <div class="addcat"><input id="newTag" class="name" maxlength="8" placeholder="새 태그 이름"><button id="addTag" type="button">추가</button></div></div>` : '');
   }).join('');
 }
 
@@ -752,21 +776,7 @@ const SVG = {
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${SVG[k]||SVG.tag}</svg>`;
 // 카테고리별 추천 태그 (메모와 별개로 저장)
-const TAG_SETS = {
-  out: { '식비':[['회사','office'],['배달','bike'],['카페','cup'],['장보기','cart']],
-         '교통':[['대중교통','bus'],['택시','car'],['주유','fuel']],
-         '쇼핑':[['온라인','globe'],['옷','shirt'],['선물','gift']],
-         '생활':[['생필품','box'],['미용','scissors'],['구독','repeat']],
-         '주거·통신':[['월세','home'],['공과금','bolt'],['통신비','phone']],
-         '건강':[['병원','cross'],['약국','pill'],['운동','dumbbell']],
-         '경조사':[['축의금','heart'],['조의금','flower'],['선물','gift']],
-         '기타':[['회사','office'],['수수료','receipt'],['카드','card']] },
-  in:  { '월급':[['정기','calendar'],['보너스','star']],
-         '용돈':[['가족','user'],['기념일','gift']],
-         '이자·환급':[['이자','bank'],['환급','receipt']],
-         '기타':[['중고판매','tag'],['부업','coin']] }
-};
-const tagsFor = () => { const c = (db.cats[fType]||[]).find(x=>x.id===fCat); return c ? ((TAG_SETS[fType]||{})[c.name]||[]).map(([name,ic])=>({name,ic})) : []; };
+const tagsFor = () => { const c = (db.cats[fType]||[]).find(x=>x.id===fCat); return c ? (c.tags||[]).map(([name,ic])=>({name,ic})) : []; };
 function drawQuick(){
   const avail = tagsFor();
   fTags = fTags.filter(n=>avail.some(t=>t.name===n));
@@ -833,10 +843,21 @@ $('#setBudget').addEventListener('click', async ()=>{
   const v = await ask('한 달 지출 예산 (비우면 해제)', {value: db.budget ? db.budget.toLocaleString('ko-KR') : ''});
   if(v===null) return; db.budget = parseInt(String(v).replace(/[^0-9]/g,''),10)||0; save(); render();
 });
-$('#catSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; catTab=b.dataset.t; renderSettings(); });
+$('#catSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; catTab=b.dataset.t; openCat=null; renderSettings(); });
 $('#statSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; statType=b.dataset.t; renderStats(); });
+let openCat = null;
 $('#catList').addEventListener('click', async e=>{
-  const b=e.target.closest('[data-del]'); if(!b) return;
+  const c0 = db.cats[catTab].find(x=>x.id===openCat);
+  const td = e.target.closest('[data-tdel]');
+  if(td && c0){ c0.tags.splice(+td.dataset.tdel,1); save(); renderSettings(); return; }
+  if(e.target.closest('#addTag') && c0){
+    const n=$('#newTag').value.trim(); if(!n){ toast('태그 이름을 입력하세요'); return; }
+    if(c0.tags.some(x=>x[0]===n)){ toast('이미 있는 태그예요'); return; }
+    c0.tags.push([n,'tag']); save(); renderSettings(); $('#newTag').focus(); return;
+  }
+  if(e.target.closest('.tag-edit')) return;
+  const b=e.target.closest('[data-del]');
+  if(!b){ const r=e.target.closest('[data-open]'); if(r){ openCat = openCat===r.dataset.open ? null : r.dataset.open; renderSettings(); } return; }
   const list=db.cats[catTab]; if(list.length<=1){ toast('카테고리는 하나 이상 있어야 해요'); return; }
   const c=list.find(x=>x.id===b.dataset.del);
   if(!await ask(`'${c.name}' 카테고리를 삭제할까요?\n기존 내역은 그대로 남아요.`,{ok:'삭제',danger:true})) return;
@@ -849,7 +870,7 @@ drawPicker();
 $('#addCat').addEventListener('click', ()=>{
   const name=$('#newName').value.trim(); if(!name){ toast('이름을 입력하세요'); return; }
   if(db.cats[catTab].some(c=>c.name===name)){ toast('이미 있는 이름이에요'); return; }
-  db.cats[catTab].push({id:uid(),name,emoji:pickEmoji,subs:[]}); save();
+  db.cats[catTab].push({id:uid(),name,emoji:pickEmoji,subs:[],tags:[]}); save();
   $('#newName').value=''; renderSettings(); toast('추가했어요');
 });
 
