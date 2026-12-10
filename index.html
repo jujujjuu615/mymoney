@@ -64,6 +64,16 @@ main{padding:4px 16px 16px}
 .amt.in{color:var(--blue)}
 .empty{text-align:center;color:var(--sub);padding:60px 20px;font-size:15px;line-height:1.6}
 .empty .big{font-size:40px;margin-bottom:8px}
+.add-head{padding:calc(var(--safe-t) + 14px) 4px 12px}
+.add-head h1{font-size:24px;margin:0 0 4px;letter-spacing:-.3px}
+.add-sum{font-size:13px;color:var(--sub)}
+.add-sum b{color:var(--red);font-weight:600}
+#formHost{padding:18px 18px 12px}
+#formHost .btns{position:sticky;bottom:calc(68px + var(--safe-b));background:#fff;margin:10px -18px 0;padding:10px 18px 6px;border-radius:0 0 var(--radius) var(--radius)}
+#formHost .cats button{padding:6px 2px}
+#formHost .cats button .e{font-size:20px}
+#formHost .amt-in{margin-bottom:12px}
+#formHost .cats{margin-bottom:12px}
 .fab{position:fixed;right:20px;bottom:calc(88px + var(--safe-b));width:58px;height:58px;border-radius:50%;
   background:var(--blue);color:#fff;font-size:30px;box-shadow:0 6px 20px rgba(49,130,246,.4);z-index:6;display:grid;place-items:center}
 .fab:active{transform:scale(.95)}
@@ -127,7 +137,7 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .btn{flex:1;height:52px;border-radius:14px;font-size:16px;font-weight:700;background:var(--blue);color:#fff}
 .btn:disabled{background:#c9e0ff}
 .btn.ghost{background:#f2f4f6;color:var(--red);flex:0 0 88px}
-.toast{position:fixed;left:50%;bottom:calc(160px + var(--safe-b));transform:translateX(-50%) translateY(20px);background:rgba(25,31,40,.92);color:#fff;
+.toast{position:fixed;left:50%;top:calc(var(--safe-t) + 14px);transform:translateX(-50%) translateY(-20px);background:rgba(25,31,40,.92);color:#fff;
   padding:11px 18px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;z-index:40;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%)}
 .hidden{display:none !important}
@@ -177,8 +187,32 @@ h2.sec{font-size:17px;margin:0 0 12px}
 </header>
 
 <main>
+  <!-- 입력 (첫 화면) -->
+  <section id="v-add">
+    <div class="add-head">
+      <h1>기록하기</h1>
+      <div class="add-sum num" id="addSum"></div>
+    </div>
+    <div class="card" id="formHost"><div id="form">
+  <div class="seg" id="typeSeg">
+    <button class="on out" data-t="out">지출</button>
+    <button class="in" data-t="in">수입</button>
+  </div>
+  <div class="amt-in"><input id="fAmt" class="num" inputmode="numeric" placeholder="0" autocomplete="off"><span>원</span></div>
+  <p class="lbl">카테고리</p>
+  <div class="cats" id="fCats"></div>
+  <div id="fSubWrap" class="hidden"><p class="lbl">소분류 <span style="color:var(--faint)">(선택)</span></p><div class="subs" id="fSubs"></div></div>
+  <div class="field"><label for="fDate">날짜</label><input type="date" id="fDate"></div>
+  <div class="field"><label for="fMemo">메모</label><input id="fMemo" maxlength="40" placeholder="예: 점심 김밥" autocomplete="off"></div>
+  <div class="btns">
+    <button class="btn ghost hidden" id="fDel">삭제</button>
+    <button class="btn" id="fSave" disabled>저장</button>
+  </div>
+    </div></div>
+  </section>
+
   <!-- 내역 -->
-  <section id="v-list">
+  <section id="v-list" class="hidden">
     <div class="card summary">
       <div class="bal-label">이번 달 남은 돈</div>
       <div class="bal num" id="sBal"></div>
@@ -249,10 +283,10 @@ h2.sec{font-size:17px;margin:0 0 12px}
   </section>
 </main>
 
-<button class="fab" id="fab" aria-label="내역 추가">+</button>
 
 <nav class="tabs">
-  <button class="on" data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>내역</button>
+  <button class="on" data-v="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>입력</button>
+  <button data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>내역</button>
   <button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>통계</button>
   <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>설정</button>
 </nav>
@@ -261,20 +295,7 @@ h2.sec{font-size:17px;margin:0 0 12px}
 <div class="dim" id="dim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
-  <div class="seg" id="typeSeg">
-    <button class="on out" data-t="out">지출</button>
-    <button class="in" data-t="in">수입</button>
-  </div>
-  <div class="amt-in"><input id="fAmt" class="num" inputmode="numeric" placeholder="0" autocomplete="off"><span>원</span></div>
-  <p class="lbl">카테고리</p>
-  <div class="cats" id="fCats"></div>
-  <div id="fSubWrap" class="hidden"><p class="lbl">소분류 <span style="color:var(--faint)">(선택)</span></p><div class="subs" id="fSubs"></div></div>
-  <div class="field"><label for="fDate">날짜</label><input type="date" id="fDate"></div>
-  <div class="field"><label for="fMemo">메모</label><input id="fMemo" maxlength="40" placeholder="예: 점심 김밥" autocomplete="off"></div>
-  <div class="btns">
-    <button class="btn ghost hidden" id="fDel">삭제</button>
-    <button class="btn" id="fSave" disabled>저장</button>
-  </div>
+  <div id="sheetHost"></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -327,7 +348,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 
 const now = new Date();
 let cur = { y: now.getFullYear(), m: now.getMonth() };
-let view = 'list', filter = 'all', catTab = 'out', statType = 'out', openStat = null, openSet = null;
+let view = 'add', filter = 'all', catTab = 'out', statType = 'out', openStat = null, openSet = null;
 
 function catOf(t){
   const list = db.cats[t.type] || [];
@@ -366,8 +387,8 @@ function render(){
   $('#monthTitle').textContent = `${cur.y}년 ${cur.m+1}월`;
   const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
   $('#todayBtn').classList.toggle('hidden', isNow);
-  $('#fab').classList.toggle('hidden', view==='set');
-  $('header.top').classList.toggle('hidden', view==='set');
+  $('header.top').classList.toggle('hidden', view==='set' || view==='add');
+  if(view==='add') renderAddSum();
   if(view==='list') renderList();
   if(view==='stats') renderStats();
   if(view==='set') renderSettings();
@@ -486,7 +507,21 @@ function renderSettings(){
 
 /* ---------- 입력 시트 ---------- */
 let editing = null, fType = 'out', fCat = null, fSub = null;
+function renderAddSum(){
+  const today = ymd(new Date()), mk = today.slice(0,7);
+  let td=0, mo=0; db.tx.forEach(t=>{ if(t.type!=='out') return; if(t.date===today) td+=t.amount; if(t.date.startsWith(mk)) mo+=t.amount; });
+  $('#addSum').innerHTML = `오늘 지출 <b>${won(td)}</b> · 이번 달 지출 <b>${won(mo)}</b>`;
+}
+// 첫 화면 입력칸을 새로 비워요 (지출/수입 선택과 날짜는 유지)
+function resetForm(keep){
+  editing = null; fCat = null; fSub = null;
+  if(!keep){ fType = 'out'; $('#fDate').value = ymd(new Date()); }
+  $('#fAmt').value = ''; $('#fMemo').value = '';
+  $('#fDel').classList.add('hidden'); $('#fSave').textContent = '저장';
+  drawSheet();
+}
 function openSheet(tx){
+  $('#sheetHost').appendChild($('#form'));
   editing = tx || null;
   fType = tx ? tx.type : 'out';
   fCat = tx ? tx.cat : null;
@@ -501,7 +536,8 @@ function openSheet(tx){
   $('#dim').classList.add('show'); $('#sheet').classList.add('show');
   if(!tx) setTimeout(()=>$('#fAmt').focus(), 60);
 }
-function closeSheet(){ $('#dim').classList.remove('show'); $('#sheet').classList.remove('show'); document.activeElement && document.activeElement.blur(); }
+function closeSheet(){ $('#dim').classList.remove('show'); $('#sheet').classList.remove('show'); document.activeElement && document.activeElement.blur();
+  setTimeout(()=>{ $('#formHost').appendChild($('#form')); resetForm(); }, 260); }
 function drawSheet(){
   $$('#typeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.t===fType));
   const list = db.cats[fType];
@@ -528,11 +564,11 @@ $('#fSave').addEventListener('click', ()=>{
   const c = db.cats[fType].find(x=>x.id===fCat);
   const sb = fSub && (c.subs||[]).find(x=>x.id===fSub);
   const data = { type:fType, amount:amtVal(), cat:fCat, catName:c.name, catEmoji:c.emoji, sub: sb?sb.id:null, subName: sb?sb.name:null, date:$('#fDate').value, memo:$('#fMemo').value.trim() };
-  if(editing){ Object.assign(editing, data); toast('수정했어요'); }
-  else { db.tx.push({ id:uid(), created:Date.now(), ...data }); toast('저장했어요'); }
-  save();
+  if(editing){ Object.assign(editing, data); save(); toast('수정했어요'); closeSheet(); render(); return; }
+  db.tx.push({ id:uid(), created:Date.now(), ...data }); save();
   const [y,m] = data.date.split('-').map(Number); cur = {y, m:m-1};
-  closeSheet(); render();
+  toast(`${data.type==='in'?'수입':'지출'} ${won(data.amount)} 저장했어요`);
+  resetForm(true); document.activeElement && document.activeElement.blur(); window.scrollTo(0,0); render();
 });
 $('#fDel').addEventListener('click', async ()=>{
   if(!editing || !await ask('이 내역을 삭제할까요?',{ok:'삭제',danger:true})) return;
@@ -546,18 +582,17 @@ $('#fDel').addEventListener('click', async ()=>{
 })();
 
 /* ---------- 이벤트 ---------- */
-$('#fab').addEventListener('click', ()=>openSheet());
 $('#list').addEventListener('click', e=>{ const b=e.target.closest('.tx'); if(!b) return; openSheet(db.tx.find(t=>t.id===b.dataset.id)); });
 $('#prevM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m-1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#nextM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m+1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#todayBtn').addEventListener('click', ()=>{ cur={y:now.getFullYear(),m:now.getMonth()}; render(); });
 $$('.filters .chip').forEach(b=>b.addEventListener('click',()=>{ filter=b.dataset.f; $$('.filters .chip').forEach(x=>x.classList.toggle('on',x===b)); renderList(); }));
 $$('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{ view=b.dataset.v; $$('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['list','stats','set'].forEach(v=>$('#v-'+v).classList.toggle('hidden', v!==view)); window.scrollTo(0,0); render(); }));
+  ['add','list','stats','set'].forEach(v=>$('#v-'+v).classList.toggle('hidden', v!==view)); window.scrollTo(0,0); render(); }));
 // 좌우 스와이프로 달 이동
 (()=>{ let x0=null,y0=null; const m=$('main');
   m.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
-  m.addEventListener('touchend',e=>{ if(x0===null||view==='set') return; const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0; x0=null;
+  m.addEventListener('touchend',e=>{ if(x0===null||view==='set'||view==='add') return; const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0; x0=null;
     if(Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*1.5) $(dx<0?'#nextM':'#prevM').click(); });
 })();
 
@@ -620,6 +655,7 @@ $('#resetAll').addEventListener('click', async ()=>{
   localStorage.removeItem(KEY); db=load(); save(); render(); toast('초기화했어요');
 });
 
+resetForm();
 render();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
