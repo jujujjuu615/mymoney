@@ -107,6 +107,7 @@ main{padding:4px 16px 16px}
 #formHost .btns{position:fixed;left:0;right:0;bottom:calc(62px + var(--safe-b));z-index:6;margin:0;padding:12px 20px 10px;background:linear-gradient(rgba(245,246,248,0),var(--bg) 35%)}
 #v-add{padding-bottom:70px}
 #formHost .amt-in{margin-bottom:6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-soft);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
 .quick{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}
 .quick button{padding:8px 14px;border-radius:999px;background:#fff;border:1.5px solid #e5e8eb;font-size:14px;color:var(--sub)}
 .quick button.on{border-color:var(--blue);background:var(--blue-soft);color:var(--blue);font-weight:600}
@@ -396,7 +397,7 @@ const PALETTE = ['#3182f6','#f04452','#ffb31a','#00b386','#8b5cf6','#ff7a45','#1
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 function load(){
   try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.tx)) return migrate(d); }catch(e){}
-  return { v:5, tx:[], budget:0, cats:{
+  return { v:6, tx:[], budget:0, cats:{
     out: DEFAULT_CATS.out.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)})),
     in:  DEFAULT_CATS.in.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)}))
   }};
@@ -435,6 +436,10 @@ function migrate(d){
     ['out','in'].forEach(t=> (d.cats[t]||[]).forEach(c=>{ c.subs = []; if(t==='out' && c.name==='의료') c.name='건강'; }));
     d.tx.forEach(t=>{ delete t.sub; delete t.subName; if(t.catName==='의료') t.catName='건강'; });
     d.v = 5;
+  }
+  if(d.v < 6){ // '회사'는 메모가 아니라 태그: 메모가 회사/회사점심인 식비 기록을 태그로 옮겨요
+    d.tx.forEach(t=>{ if(!Array.isArray(t.tags)) t.tags=[]; if(t.catName==='식비' && (t.memo==='회사' || t.memo==='회사점심')){ t.tags=['회사']; t.memo=''; } });
+    d.v = 6;
   }
   return d;
 }
@@ -528,7 +533,7 @@ function renderList(){
         const c = catOf(t); const col = catColor(t.type,t.cat);
         return `<button class="tx" data-id="${t.id}">
           <div class="ic">${icon(c.emoji)}</div>
-          <div class="mid"><div class="t1">${esc(t.memo || c.name)}</div><div class="t2">${esc(c.name)}</div></div>
+          <div class="mid"><div class="t1">${esc(t.memo || c.name)}${(t.tags||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="t2">${esc(c.name)}</div></div>
           <div class="amt num ${t.type==='in'?'in':''}">${t.type==='in'?'+':'-'}${won(t.amount)}</div></button>`;
       }).join('') + `</div>`;
   }).join('');
@@ -541,7 +546,7 @@ function renderStats(){
   const txs = monthTx(cur.y,cur.m).filter(t=>t.type===statType);
   const total = txs.reduce((a,t)=>a+t.amount,0);
   const by = {};
-  txs.forEach(t=>{ const g=(by[t.cat] ||= {amt:0,n:0,t}); g.amt+=t.amount; g.n++; });
+  txs.forEach(t=>{ const g=(by[t.cat] ||= {amt:0,n:0,t,wAmt:0,wN:0}); g.amt+=t.amount; g.n++; if((t.tags||[]).includes('회사')){ g.wAmt+=t.amount; g.wN++; } });
   const rows = Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt);
   const d = $('#donut');
   if(!total){ d.innerHTML = `<div class="empty" style="padding:30px 0">이 달의 ${word} 기록이 없어요</div>`; }
@@ -563,7 +568,7 @@ function renderStats(){
       return `<div class="catrow"><div class="ic">${icon(c.emoji)}</div><div class="mid">
         <div class="nm"><span>${esc(c.name)}</span><span class="num">${won(v.amt)}</span></div>
         <div class="pb"><i style="width:${p}%;background:${col}"></i></div>
-        <div class="pc">${p.toFixed(1)}% · ${v.n}건</div></div></div>`;
+        <div class="pc">${p.toFixed(1)}% · ${v.n}건${v.wN?` · <span class="tag" style="margin-left:0">회사</span> ${v.wN}건 ${won(v.wAmt)}`:''}</div></div></div>`;
     }).join('') + `</div>`;
   }
 
@@ -599,7 +604,7 @@ function renderSettings(){
 }
 
 /* ---------- 입력 시트 ---------- */
-let editing = null, fType = 'out', fCat = null;
+let editing = null, fType = 'out', fCat = null, fTags = [];
 // 매일 바뀌는 한 줄 (돈·저축 이야기와 응원)
 const DAILY = [
   '티끌 모아 태산, 오늘의 작은 절약이 내일의 여유가 돼요',
@@ -649,7 +654,7 @@ function celebrate(t, cat){
   $('#celeTop').src = t.type==='in' ? 'icons/money_bag.png' : 'icons/party_popper.png';
   $('#celeKind').textContent = t.type==='in' ? '수입 기록 완료!' : '지출 기록 완료!';
   const a = $('#celeAmt'); a.className = 'cele-amt num ' + t.type; a.textContent = (t.type==='in'?'+':'-') + won(t.amount);
-  $('#celeCat').innerHTML = icon(cat.emoji) + `<span>${esc(cat.name)}${t.memo?' · '+esc(t.memo):''}</span>`;
+  $('#celeCat').innerHTML = icon(cat.emoji) + `<span>${esc(cat.name)}${t.memo?' · '+esc(t.memo):''}</span>${(t.tags||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}`;
   $('#celeMsg').textContent = DAILY[Math.floor(Math.random()*DAILY.length)];
   const W = innerWidth;
   $('#rain').innerHTML = Array.from({length:42}, (_,i)=>{
@@ -671,7 +676,7 @@ function renderAddSum(){
 }
 // 첫 화면 입력칸을 새로 비워요 (지출/수입 선택과 날짜는 유지)
 function resetForm(keep){
-  editing = null; fCat = null;
+  editing = null; fCat = null; fTags = [];
   if(!keep) fType = 'out';
   $('#fDate').value = ''; syncDate();
   $('#fAmt').value = ''; $('#fMemo').value = '';
@@ -683,6 +688,7 @@ function openSheet(tx){
   editing = tx || null;
   fType = tx ? tx.type : 'out';
   fCat = tx ? tx.cat : null;
+  fTags = tx ? [...(tx.tags||[])] : [];
   $('#fAmt').value = tx ? tx.amount.toLocaleString('ko-KR') : '';
   const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
   $('#fDate').value = tx ? tx.date : ''; syncDate();
@@ -710,10 +716,17 @@ function koWon(n){
   return [eok?f(eok)+'억':'', man?f(man)+'만':'', rest?f(rest):''].filter(Boolean).join(' ') + '원';
 }
 // 메모 빠른 선택 (누르면 메모에 들어가고, 다시 누르면 지워져요)
-const QUICK_MEMOS = ['회사'];
-function drawQuick(){ const m=$('#fMemo').value.trim(); $('#fQuick').innerHTML = QUICK_MEMOS.map(q=>`<button type="button" data-q="${esc(q)}" class="${m===q?'on':''}">${esc(q)}</button>`).join(''); }
-$('#fQuick').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const m=$('#fMemo'); m.value = m.value.trim()===b.dataset.q ? '' : b.dataset.q; drawQuick(); });
-$('#fMemo').addEventListener('input', drawQuick);
+// 태그: 특정 카테고리를 골랐을 때만 보이는 상태 표시 (메모와 별개로 저장)
+const TAGS = [{name:'회사', cats:['식비'], icon:'🏢'}];
+const tagsFor = () => { const c = (db.cats[fType]||[]).find(x=>x.id===fCat); return c ? TAGS.filter(t=>t.cats.includes(c.name)) : []; };
+function drawQuick(){
+  const avail = tagsFor();
+  fTags = fTags.filter(n=>avail.some(t=>t.name===n));
+  $('#fQuick').classList.toggle('hidden', !avail.length);
+  $('#fQuick').innerHTML = avail.map(t=>`<button type="button" data-tag="${esc(t.name)}" class="${fTags.includes(t.name)?'on':''}">${t.icon} ${esc(t.name)}</button>`).join('');
+}
+$('#fQuick').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const n=b.dataset.tag;
+  fTags = fTags.includes(n) ? fTags.filter(x=>x!==n) : [...fTags, n]; drawQuick(); });
 function validate(){ drawQuick(); $('#fSave').disabled = !(amtVal()>0 && fCat); $('#fAmtKo').textContent = koWon(amtVal()); }
 // 날짜는 선택: 비워 두면 저장할 때 오늘 날짜로 들어가요
 function syncDate(){ $('#fDateBox').classList.toggle('has', !!$('#fDate').value); }
@@ -729,7 +742,7 @@ $('#fCats').addEventListener('click', e=>{ const b=e.target.closest('button'); i
 $('#dim').addEventListener('click', closeSheet);
 $('#fSave').addEventListener('click', ()=>{
   const c = db.cats[fType].find(x=>x.id===fCat);
-  const data = { type:fType, amount:amtVal(), cat:fCat, catName:c.name, catEmoji:c.emoji, date:$('#fDate').value || ymd(new Date()), memo:$('#fMemo').value.trim() };
+  const data = { type:fType, amount:amtVal(), cat:fCat, catName:c.name, catEmoji:c.emoji, date:$('#fDate').value || ymd(new Date()), memo:$('#fMemo').value.trim(), tags:[...fTags] };
   if(editing){ Object.assign(editing, data); save(); toast('수정했어요'); closeSheet(); render(); return; }
   db.tx.push({ id:uid(), created:Date.now(), ...data }); save();
   const [y,m] = data.date.split('-').map(Number); cur = {y, m:m-1};
@@ -795,8 +808,8 @@ function download(name, text, type){
 }
 $('#exportJson').addEventListener('click', ()=> download(`가계부-백업-${ymd(new Date())}.json`, JSON.stringify(db), 'application/json'));
 $('#exportCsv').addEventListener('click', ()=>{
-  const rows=[['날짜','구분','카테고리','금액','메모']].concat(
-    [...db.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date, t.type==='in'?'수입':'지출', catOf(t).name, t.amount, t.memo||'']));
+  const rows=[['날짜','구분','카테고리','금액','메모','태그']].concat(
+    [...db.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date, t.type==='in'?'수입':'지출', catOf(t).name, t.amount, t.memo||'', (t.tags||[]).join(' ')]));
   const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   download(`가계부-${ymd(new Date())}.csv`, csv, 'text/csv');
 });
