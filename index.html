@@ -787,12 +787,10 @@ $('#fDate').addEventListener('input', syncDate);
 $('#fDateClr').addEventListener('click', ()=>{ $('#fDate').value=''; syncDate(); });
 $('#typeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fType=b.dataset.t; drawSheet(); });
 $('#fCats').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fCat=b.dataset.c; drawSheet();
-  // 카테고리를 고르면 다음 칸으로: 금액이 비어 있으면 금액 칸에 바로 입력, 아니면 태그·메모 쪽으로 스크롤
-  const inSheet = $('#sheet').contains(b), next = amtVal() ? $('#fQuick').classList.contains('hidden') ? $('#fMemo') : $('#fQuick') : $('.amt-in');
-  if(!amtVal()) $('#fAmt').focus({preventScroll:true});
-  const box = inSheet ? $('#sheet') : null, top = next.getBoundingClientRect().top;
-  if(box) box.scrollBy({top: top - box.getBoundingClientRect().top - 90, behavior:'smooth'});
-  else window.scrollBy({top: top - 90, behavior:'smooth'});
+  // 카테고리를 고르면 맨 아래로 스크롤 (사용자 요청)
+  const sh = $('#sheet');
+  if(sh.contains($('#fCats'))) sh.scrollTo({top: sh.scrollHeight, behavior:'smooth'});
+  else window.scrollTo({top: document.documentElement.scrollHeight, behavior:'smooth'});
 });
 $('#dim').addEventListener('click', closeSheet);
 $('#fSave').addEventListener('click', ()=>{
