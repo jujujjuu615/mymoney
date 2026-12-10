@@ -1,5 +1,5 @@
 // 오프라인에서도 열리도록 앱 파일을 캐시해요. 앱을 고치면 버전을 올려주세요.
-const CACHE = 'gagyebu-v1';
+const CACHE = 'gagyebu-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
