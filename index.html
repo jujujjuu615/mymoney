@@ -317,7 +317,7 @@ const DEFAULT_CATS = {
   out: [['식비','🍚',['외식','배달','장보기','간식','커피','디저트','편의점']],['교통','🚌',['대중교통','택시','주유','주차·통행료']],
         ['쇼핑','🛍️',['의류','잡화','전자기기','온라인쇼핑','영화·공연','여행','취미','운동']],['생활','🧴',['생필품','미용','세탁']],['주거·통신','🏠',['월세·관리비','공과금','통신비','구독']],
         ['의료','💊',['병원','약국']],['경조사','🎁',['축의금','조의금','선물']],['기타','📦',[]]],
-  in:  [['월급','💼',['기본급','상여금']],['용돈','💵',[]],['부수입','💡',['아르바이트','중고판매','프리랜서']],['이자·환급','🏦',['이자','배당','환급']],['기타','📦',[]]]
+  in:  [['월급','💼',['기본급','상여금']],['용돈','💵',[]],['이자·환급','🏦',['이자','배당','환급']],['기타','📦',[]]]
 };
 const mkSubs = names => names.map(name=>({id:uid(),name}));
 // 예전 버전에만 있던 카테고리의 소분류 (v1 → v2 변환용)
@@ -329,7 +329,7 @@ const PALETTE = ['#3182f6','#f04452','#ffb31a','#00b386','#8b5cf6','#ff7a45','#1
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 function load(){
   try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.tx)) return migrate(d); }catch(e){}
-  return { v:3, tx:[], budget:0, cats:{
+  return { v:4, tx:[], budget:0, cats:{
     out: DEFAULT_CATS.out.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)})),
     in:  DEFAULT_CATS.in.map(([name,emoji,subs])=>({id:uid(),name,emoji,subs:mkSubs(subs)}))
   }};
@@ -359,6 +359,10 @@ function migrate(d){
       d.cats.out = list.filter(c=>c!==from);
     });
     d.v = 3;
+  }
+  if(d.v < 4){ // 사용자 요청으로 수입의 '부수입' 카테고리 삭제 (예전 기록은 그대로 남아요)
+    d.cats.in = (d.cats.in||[]).filter(c=>c.name!=='부수입');
+    d.v = 4;
   }
   return d;
 }
