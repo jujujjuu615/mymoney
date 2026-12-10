@@ -66,7 +66,29 @@ main{padding:4px 16px 16px}
 .empty{text-align:center;color:var(--sub);padding:60px 20px;font-size:15px;line-height:1.6}
 .empty .big{font-size:40px;margin-bottom:8px}
 .add-head{padding:calc(var(--safe-t) + 14px) 4px 12px}
-.add-head h1{font-size:17px;line-height:1.45;margin:0 0 6px;letter-spacing:-.2px;font-weight:700;text-wrap:balance;word-break:keep-all}
+.add-sum{font-size:14px !important}
+/* 저장 축하 화면 */
+.cele{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:28px;background:rgba(25,31,40,.42);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:celeIn .25s ease-out}
+.cele.out{animation:celeOut .22s ease-in forwards}
+.rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.rain img{position:absolute;top:-70px;will-change:transform;animation:fall linear forwards}
+.cele-card{position:relative;z-index:2;background:#fff;border-radius:28px;padding:26px 22px 18px;width:100%;max-width:330px;text-align:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.25);animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
+.cele-top{width:84px;height:84px;margin:-62px auto 6px;display:block;filter:drop-shadow(0 8px 12px rgba(0,0,0,.18));animation:wiggle 1.2s ease-in-out .4s}
+.cele-kind{font-size:15px;color:var(--sub);font-weight:600}
+.cele-amt{font-size:34px;font-weight:800;letter-spacing:-.6px;margin:4px 0 2px}
+.cele-amt.out{color:var(--red)} .cele-amt.in{color:var(--blue)}
+.cele-cat{font-size:14px;color:var(--sub);display:flex;align-items:center;justify-content:center;gap:6px}
+.cele-cat img{width:22px;height:22px}
+.cele-msg{margin:18px 0 18px;padding:14px 14px;background:#f2f4f6;border-radius:16px;font-size:16px;line-height:1.55;font-weight:600;word-break:keep-all;text-wrap:balance}
+.cele .btn{width:100%;flex:none}
+.haptic{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+@keyframes fall{to{transform:translate3d(var(--dx),calc(100vh + 140px),0) rotate(var(--rot))}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg) scale(1.08)}50%{transform:rotate(10deg)}75%{transform:rotate(-6deg)}}
+@keyframes celeIn{from{opacity:0}} @keyframes celeOut{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.rain{display:none}.cele-card,.cele-top{animation:none}}
 .add-sum{font-size:13px;color:var(--sub)}
 .add-sum b{color:var(--red);font-weight:600}
 #formHost{padding:18px 18px 12px}
@@ -208,7 +230,6 @@ h2.sec{font-size:17px;margin:0 0 12px}
   <!-- 입력 (첫 화면) -->
   <section id="v-add">
     <div class="add-head">
-      <h1 id="dailyMsg">오늘도 좋은 하루 보내세요</h1>
       <div class="add-sum num" id="addSum"></div>
     </div>
     <div class="card" id="formHost"><div id="form">
@@ -316,6 +337,18 @@ h2.sec{font-size:17px;margin:0 0 12px}
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="cele hidden" id="cele" role="dialog" aria-modal="true" aria-labelledby="celeKind">
+  <div class="rain" id="rain"></div>
+  <div class="cele-card">
+    <img class="cele-top" id="celeTop" src="icons/party_popper.png" alt="">
+    <div class="cele-kind" id="celeKind"></div>
+    <div class="cele-amt num" id="celeAmt"></div>
+    <div class="cele-cat" id="celeCat"></div>
+    <p class="cele-msg" id="celeMsg"></p>
+    <button class="btn" id="celeOk">계속 기록하기</button>
+  </div>
+</div>
+<label class="haptic" id="hapticLbl" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 <div class="modal hidden" id="modal"><div class="box"><p id="mMsg"></p><input id="mIn" class="num hidden" inputmode="numeric" autocomplete="off"><div class="row"><button id="mNo">취소</button><button id="mOk" class="ok">확인</button></div></div></div>
 
 <script>
@@ -582,9 +615,35 @@ const DAILY = [
   '고정비를 한 번 줄이면 매달 저축이 늘어나요',
   '오늘 쓴 돈이 오늘의 행복이었다면 그걸로 충분해요',
 ];
+// 진동: 안드로이드는 vibrate, 아이폰(iOS 18 이상)은 스위치 체크박스를 눌러 햅틱을 내요
+function haptic(){
+  try{ if(navigator.vibrate){ navigator.vibrate([25,50,25]); return; } }catch(e){}
+  try{ $('#hapticLbl').click(); }catch(e){}
+}
+const RAIN = ['red_heart','pink_heart','sparkling_heart','growing_heart','money_bag','dollar_banknote','coin','money_with_wings','sparkles'];
+let celeTimer = null;
+function celebrate(t, cat){
+  haptic(); setTimeout(haptic, 180);
+  const c = $('#cele'); c.classList.remove('hidden','out');
+  $('#celeTop').src = t.type==='in' ? 'icons/money_bag.png' : 'icons/party_popper.png';
+  $('#celeKind').textContent = t.type==='in' ? '수입 기록 완료!' : '지출 기록 완료!';
+  const a = $('#celeAmt'); a.className = 'cele-amt num ' + t.type; a.textContent = (t.type==='in'?'+':'-') + won(t.amount);
+  $('#celeCat').innerHTML = icon(cat.emoji) + `<span>${esc(cat.name)}${t.memo?' · '+esc(t.memo):''}</span>`;
+  $('#celeMsg').textContent = DAILY[Math.floor(Math.random()*DAILY.length)];
+  const W = innerWidth;
+  $('#rain').innerHTML = Array.from({length:42}, (_,i)=>{
+    const sz = 26 + Math.random()*30, x = Math.random()*(W-sz), dur = 1.9 + Math.random()*1.6, del = Math.random()*0.9;
+    const dx = Math.round((Math.random()-.5)*120), rot = Math.round((Math.random()-.5)*540);
+    return `<img src="icons/${RAIN[i%RAIN.length]}.png" alt="" style="left:${x}px;width:${sz}px;height:${sz}px;animation-duration:${dur}s;animation-delay:${del}s;--dx:${dx}px;--rot:${rot}deg">`;
+  }).join('');
+  setTimeout(()=>$('#celeOk').focus({preventScroll:true}), 50);
+}
+function closeCele(){
+  const c = $('#cele'); if(c.classList.contains('hidden')) return;
+  c.classList.add('out'); setTimeout(()=>{ c.classList.add('hidden'); $('#rain').innerHTML=''; }, 220);
+}
+$('#cele').addEventListener('click', e=>{ if(e.target.closest('.cele-card') && !e.target.closest('#celeOk')) return; closeCele(); });
 function renderAddSum(){
-  const d = new Date(), day = Math.floor((d - new Date(d.getFullYear(),0,0)) / 864e5);
-  $('#dailyMsg').textContent = DAILY[(d.getFullYear()*7 + day) % DAILY.length];
   const today = ymd(new Date()), mk = today.slice(0,7);
   let td=0, mo=0; db.tx.forEach(t=>{ if(t.type!=='out') return; if(t.date===today) td+=t.amount; if(t.date.startsWith(mk)) mo+=t.amount; });
   $('#addSum').innerHTML = `오늘 지출 <b>${won(td)}</b> · 이번 달 지출 <b>${won(mo)}</b>`;
@@ -642,7 +701,7 @@ $('#fSave').addEventListener('click', ()=>{
   if(editing){ Object.assign(editing, data); save(); toast('수정했어요'); closeSheet(); render(); return; }
   db.tx.push({ id:uid(), created:Date.now(), ...data }); save();
   const [y,m] = data.date.split('-').map(Number); cur = {y, m:m-1};
-  toast(`${data.type==='in'?'수입':'지출'} ${won(data.amount)} 저장했어요`);
+  celebrate(data, c);
   resetForm(true); document.activeElement && document.activeElement.blur(); window.scrollTo(0,0); render();
 });
 $('#fDel').addEventListener('click', async ()=>{
