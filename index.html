@@ -650,17 +650,24 @@ function openTagStats(catId){
   if(!txs.length) return;
   const c = catOf(txs[0]), col = catColor(statType, catId);
   const total = txs.reduce((a,t)=>a+t.amount,0);
-  const by = {}; let none = {amt:0,n:0};
-  txs.forEach(t=>{ const tg=t.tags||[]; if(!tg.length){ none.amt+=t.amount; none.n++; } tg.forEach(x=>{ const z=(by[x] ||= {amt:0,n:0}); z.amt+=t.amount; z.n++; }); });
-  const rows = Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt);
-  if(none.n) rows.push(['', none]);
+  // 원형 차트라 조각 합이 100%가 되게: 태그 여러 개인 기록은 금액을 태그 수로 나눠요
+  const by = {}; const none = {amt:0,n:0};
+  txs.forEach(t=>{ const tg=t.tags||[]; if(!tg.length){ none.amt+=t.amount; none.n++; return; } tg.forEach(x=>{ const z=(by[x] ||= {amt:0,n:0}); z.amt+=t.amount/tg.length; z.n++; }); });
+  const rows = Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt).map(([x,z],i)=>[x,z,PALETTE[i%PALETTE.length]]);
+  if(none.n) rows.push(['', none, '#c9cfd6']);
   const word = TYPE_WORD[statType];
+  const R=54, C=2*Math.PI*R; let off=0;
+  const arcs = rows.map(([x,z,cl])=>{ const len=z.amt/total*C; const el=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${cl}" stroke-width="22" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}"/>`; off+=len; return el; }).join('');
+  const short = total/10000>=1 ? (Math.round(total/1000)/10).toLocaleString('ko-KR')+'만' : total.toLocaleString('ko-KR');
   $('#tbody').innerHTML = `<div class="th"><div class="ic">${icon(c.emoji)}</div><div><div class="t">${cur.m+1}월 ${esc(c.name)} ${word} · ${txs.length}건</div><div class="v num">${won(total)}</div></div></div>`
-    + `<h2 class="sec" style="margin:4px 0 4px">태그별</h2>`
-    + rows.map(([x,z])=>{ const p=z.amt/total*100;
-      return `<div class="trow"><div class="nm">${x?`<span><span class="tag" style="margin-left:0;font-size:13px">${esc(x)}</span></span>`:'<span class="tnone">태그 없음</span>'}<span class="num">${won(z.amt)}</span></div>
-        <div class="pb"><i style="width:${p}%;background:${x?col:'#c9cfd6'}"></i></div><div class="pc">${p.toFixed(1)}% · ${z.n}건</div></div>`; }).join('')
-    + (rows.length>1 && Object.keys(by).length && txs.some(t=>(t.tags||[]).length>1) ? `<p class="note" style="margin-top:8px">태그를 여러 개 단 기록은 각 태그에 모두 더해져서 합이 100%를 넘을 수 있어요.</p>` : '')
+    + `<div class="donut-wrap"><svg width="140" height="140" viewBox="0 0 140 140"><g transform="rotate(-90 70 70)">${arcs}</g>
+        <text x="70" y="64" text-anchor="middle" font-size="11" fill="#6b7684">태그별</text>
+        <text x="70" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#191f28">${short}원</text></svg>
+      <div class="legend">${rows.map(([x,z,cl])=>`<div><i style="background:${cl}"></i><span>${x?esc(x):'태그 없음'}</span><span>${Math.round(z.amt/total*100)}%</span></div>`).join('')}</div></div>`
+    + `<div style="margin-top:12px">` + rows.map(([x,z,cl])=>{ const p=z.amt/total*100;
+      return `<div class="trow"><div class="nm"><span style="display:flex;align-items:center;gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${cl}"></i>${x?esc(x):'<span class="tnone">태그 없음</span>'}</span><span class="num">${won(Math.round(z.amt))}</span></div>
+        <div class="pc">${p.toFixed(1)}% · ${z.n}건</div></div>`; }).join('') + `</div>`
+    + (txs.some(t=>(t.tags||[]).length>1) ? `<p class="note" style="margin-top:8px">태그를 여러 개 단 기록은 금액을 태그 수만큼 나눠서 계산했어요.</p>` : '')
     + `<button class="tclose" id="tclose">닫기</button>`;
   $('#tdim').classList.add('show'); $('#tsheet').classList.add('show'); $('#tsheet').scrollTop = 0;
 }
