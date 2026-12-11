@@ -280,6 +280,20 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .modal button{flex:1;height:46px;border-radius:12px;font-weight:700;font-size:15px;background:#f2f4f6;color:var(--sub)}
 .modal button.ok{background:var(--blue);color:#fff}
 .modal button.ok.danger{background:var(--red)}
+
+/* ===== 은은한 글래스모피즘 (사용자 요청: 앱 전체, 과하지 않게) ===== */
+html{background:var(--bg)} body{background:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60% 40% at 0% 0%,rgba(49,130,246,.13),transparent 70%),
+             radial-gradient(55% 35% at 100% 30%,rgba(139,92,246,.10),transparent 70%),
+             radial-gradient(60% 40% at 10% 100%,rgba(0,179,134,.10),transparent 70%),var(--bg)}
+.card,.day{background:rgba(255,255,255,.68);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
+  border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(25,31,40,.05)}
+header.top{background:rgba(245,246,248,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#formHost .btns{background:none}
+.sheet,.modal .box,.cele-card{background:rgba(255,255,255,.86);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);
+  border:1px solid rgba(255,255,255,.9)}
+.sheet{border-bottom:0}
 </style>
 </head>
 <body>
