@@ -643,7 +643,7 @@ function renderStats(){
       return `<div class="catrow${off?' hid':''}" data-cat="${id}"><div class="ic">${icon(c.emoji)}</div><div class="mid">
         <div class="nm"><span>${esc(c.name)}</span><span class="num">${won(v.amt)}</span></div>
         <div class="pb"><i style="width:${p}%;background:${col}"></i></div>
-        <div class="pc">${off?'가림':p.toFixed(1)+'%'} · ${v.n}건</div>${Object.keys(v.tags).length?`<div class="pc">${Object.entries(v.tags).sort((a,b)=>b[1].amt-a[1].amt).map(([x,z])=>`<span class="tag" style="margin-left:0">${esc(x)}</span> ${won(z.amt)}`).join(' &nbsp;')}</div>`:''}</div>
+        ${Object.keys(v.tags).length?`<div class="pc">${Object.entries(v.tags).sort((a,b)=>b[1].amt-a[1].amt).map(([x,z])=>`<span class="tag" style="margin-left:0">${esc(x)}</span> ${won(z.amt)}`).join(' &nbsp;')}</div>`:''}</div>
         <button type="button" class="eye" data-hide="${id}" aria-label="${off?'보이기':'가리기'}">${off?EYE_OFF:EYE}</button></div>`;
     }).join('') + `</div>`;
   }
