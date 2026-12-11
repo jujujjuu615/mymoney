@@ -160,6 +160,18 @@ h2.sec{font-size:17px;margin:0 0 12px}
   padding:10px 20px calc(16px + var(--safe-b));transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);
   max-height:92vh;overflow-y:auto}
 .sheet.show{transform:none}
+.catrow{cursor:pointer} .catrow .go{color:var(--faint);font-size:18px;align-self:center}
+.th{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
+.th .ic{width:48px;height:48px;border-radius:14px;background:#f2f4f6;display:grid;place-items:center;flex:none}
+.th .ic img{width:32px;height:32px}
+.th .t{font-size:13px;color:var(--sub)} .th .v{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.trow{padding:10px 0;border-top:1px solid var(--line)}
+.trow .nm{display:flex;justify-content:space-between;font-size:15px;font-weight:600}
+.trow .pb{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.trow .pb i{display:block;height:100%;border-radius:3px}
+.trow .pc{font-size:12px;color:var(--sub);margin-top:3px}
+.tnone{color:var(--sub);font-weight:500}
+.tclose{width:100%;margin-top:14px;height:50px;border-radius:14px;background:#f2f4f6;font-size:16px;font-weight:600;color:var(--text)}
 .grab{width:36px;height:5px;border-radius:3px;background:#d1d6db;margin:0 auto 12px}
 .seg{display:flex;background:#f2f4f6;border-radius:12px;padding:3px;margin-bottom:16px}
 .seg button{flex:1;padding:9px;border-radius:10px;font-size:15px;font-weight:600;color:var(--sub)}
@@ -363,6 +375,8 @@ h2.sec{font-size:17px;margin:0 0 12px}
 
 <!-- 입력 시트 -->
 <div class="dim" id="dim"></div>
+<div class="dim" id="tdim"></div>
+<div class="sheet" id="tsheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="tbody"></div></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <div id="sheetHost"></div>
@@ -600,10 +614,10 @@ function renderStats(){
       <div class="legend">${top.map(([id,v])=>{const c=catOf(v.t);return `<div><i style="background:${catColor(statType,id)}"></i><span>${esc(c.name)}</span><span>${Math.round(v.amt/total*100)}%</span></div>`}).join('')}</div>
     </div>` + `<div style="margin-top:14px">` + rows.map(([id,v])=>{
       const c=catOf(v.t); const col=catColor(statType,id); const p=v.amt/total*100;
-      return `<div class="catrow"><div class="ic">${icon(c.emoji)}</div><div class="mid">
+      return `<div class="catrow" data-cat="${id}"><div class="ic">${icon(c.emoji)}</div><div class="mid">
         <div class="nm"><span>${esc(c.name)}</span><span class="num">${won(v.amt)}</span></div>
         <div class="pb"><i style="width:${p}%;background:${col}"></i></div>
-        <div class="pc">${p.toFixed(1)}% · ${v.n}건</div>${Object.keys(v.tags).length?`<div class="pc">${Object.entries(v.tags).sort((a,b)=>b[1].amt-a[1].amt).map(([x,z])=>`<span class="tag" style="margin-left:0">${esc(x)}</span> ${won(z.amt)}`).join(' &nbsp;')}</div>`:''}</div></div>`;
+        <div class="pc">${p.toFixed(1)}% · ${v.n}건</div>${Object.keys(v.tags).length?`<div class="pc">${Object.entries(v.tags).sort((a,b)=>b[1].amt-a[1].amt).map(([x,z])=>`<span class="tag" style="margin-left:0">${esc(x)}</span> ${won(z.amt)}`).join(' &nbsp;')}</div>`:''}</div><span class="go">›</span></div>`;
     }).join('') + `</div>`;
   }
 
@@ -629,6 +643,31 @@ function renderStats(){
     <div class="kv"><span>저축률 (수입 대비)</span><span class="num">${s.i?Math.round(s.sv/s.i*100)+'%':'-'}</span></div>
     <div class="kv"><span>기록 건수</span><span class="num">${mt.length}건</span></div>`;
 }
+
+// 통계에서 카테고리를 누르면 태그별 통계 (사용자 요청)
+function openTagStats(catId){
+  const txs = monthTx(cur.y,cur.m).filter(t=>t.type===statType && t.cat===catId);
+  if(!txs.length) return;
+  const c = catOf(txs[0]), col = catColor(statType, catId);
+  const total = txs.reduce((a,t)=>a+t.amount,0);
+  const by = {}; let none = {amt:0,n:0};
+  txs.forEach(t=>{ const tg=t.tags||[]; if(!tg.length){ none.amt+=t.amount; none.n++; } tg.forEach(x=>{ const z=(by[x] ||= {amt:0,n:0}); z.amt+=t.amount; z.n++; }); });
+  const rows = Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt);
+  if(none.n) rows.push(['', none]);
+  const word = TYPE_WORD[statType];
+  $('#tbody').innerHTML = `<div class="th"><div class="ic">${icon(c.emoji)}</div><div><div class="t">${cur.m+1}월 ${esc(c.name)} ${word} · ${txs.length}건</div><div class="v num">${won(total)}</div></div></div>`
+    + `<h2 class="sec" style="margin:4px 0 4px">태그별</h2>`
+    + rows.map(([x,z])=>{ const p=z.amt/total*100;
+      return `<div class="trow"><div class="nm">${x?`<span><span class="tag" style="margin-left:0;font-size:13px">${esc(x)}</span></span>`:'<span class="tnone">태그 없음</span>'}<span class="num">${won(z.amt)}</span></div>
+        <div class="pb"><i style="width:${p}%;background:${x?col:'#c9cfd6'}"></i></div><div class="pc">${p.toFixed(1)}% · ${z.n}건</div></div>`; }).join('')
+    + (rows.length>1 && Object.keys(by).length && txs.some(t=>(t.tags||[]).length>1) ? `<p class="note" style="margin-top:8px">태그를 여러 개 단 기록은 각 태그에 모두 더해져서 합이 100%를 넘을 수 있어요.</p>` : '')
+    + `<button class="tclose" id="tclose">닫기</button>`;
+  $('#tdim').classList.add('show'); $('#tsheet').classList.add('show'); $('#tsheet').scrollTop = 0;
+}
+function closeTagStats(){ $('#tdim').classList.remove('show'); $('#tsheet').classList.remove('show'); }
+$('#donut').addEventListener('click', e=>{ const r=e.target.closest('[data-cat]'); if(r) openTagStats(r.dataset.cat); });
+$('#tdim').addEventListener('click', closeTagStats);
+$('#tsheet').addEventListener('click', e=>{ if(e.target.closest('#tclose')) closeTagStats(); });
 
 function renderSettings(){
   $('#budgetVal').textContent = db.budget>0 ? won(db.budget) : '설정 안 함';
@@ -925,7 +964,7 @@ async function hardRefresh(){
 $('#addSum').addEventListener('click', e=>{ const b=e.target.closest('#refreshBtn'); if(!b) return; b.classList.add('spin'); hardRefresh(); });
 // 맨 위에서 아래로 당기면 새로고침 (새 버전도 같이 받아와요)
 (()=>{ let y0=null, dy=0; const el=$('#ptr'), txt=$('#ptrTxt'), TH=70;
-  const blocked = () => $('#sheet').classList.contains('show') || !$('#modal').classList.contains('hidden') || !$('#cele').classList.contains('hidden');
+  const blocked = () => $('#sheet').classList.contains('show') || $('#tsheet').classList.contains('show') || !$('#modal').classList.contains('hidden') || !$('#cele').classList.contains('hidden');
   const set = d => { const p=Math.min(d,TH*1.4); el.style.transition='none'; el.style.opacity=Math.min(1,d/40);
     el.style.transform=`translate(-50%,${-70+p}px)`; el.querySelector('svg').style.transform=`rotate(${d*3}deg)`;
     el.classList.toggle('ready', d>=TH); txt.textContent = d>=TH ? '놓으면 새로고침' : '당겨서 새로고침'; };
