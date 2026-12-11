@@ -107,8 +107,8 @@ main{padding:4px 16px 16px}
 .refresh.spin svg{animation:spin .8s linear infinite}
 .add-sum b{color:var(--red);font-weight:600}
 #formHost{padding:18px 18px 12px}
-#formHost .btns{position:fixed;left:0;right:0;bottom:calc(62px + var(--safe-b));z-index:6;margin:0;padding:12px 20px 10px;background:linear-gradient(rgba(245,246,248,0),var(--bg) 35%)}
-#v-add{padding-bottom:70px;padding-top:calc(var(--safe-t) + 16px)}
+#formHost .btns{position:fixed;left:0;right:0;bottom:calc(max(12px, var(--safe-b)) + 64px);z-index:6;margin:0;padding:12px 20px 10px;background:linear-gradient(rgba(245,246,248,0),var(--bg) 35%)}
+#v-add{padding-bottom:90px;padding-top:calc(var(--safe-t) + 16px)}
 #v-list .add-head{padding:0 4px 10px}
 #formHost .amt-in{margin-bottom:6px}
 .tag{display:inline-block;font-size:11px;font-weight:500;color:var(--sub);background:#f2f4f6;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
@@ -119,11 +119,17 @@ main{padding:4px 16px 16px}
 .amt-ko{min-height:20px;font-size:14px;color:var(--blue);font-weight:600;margin:0 0 12px 2px}
 .amt-in input::placeholder{color:#c5cbd2;font-weight:600}
 #formHost .cats{margin-bottom:30px}
-.fab{position:fixed;right:20px;bottom:calc(88px + var(--safe-b));width:58px;height:58px;border-radius:50%;
+.fab{position:fixed;right:20px;bottom:calc(max(12px, var(--safe-b)) + 84px);width:58px;height:58px;border-radius:50%;
   background:var(--blue);color:#fff;font-size:30px;box-shadow:0 6px 20px rgba(49,130,246,.4);z-index:6;display:grid;place-items:center}
 .fab:active{transform:scale(.95)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  border-top:1px solid var(--line);display:flex;padding:6px 0 calc(6px + var(--safe-b));z-index:7}
+/* 글래스모피즘 탭 바 (사용자 요청): 떠 있는 반투명 유리 */
+nav.tabs{position:fixed;left:14px;right:14px;bottom:max(12px, var(--safe-b));z-index:7;display:flex;padding:7px 6px;border-radius:26px;
+  background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.38));
+  backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:0 10px 30px rgba(25,31,40,.14),0 2px 6px rgba(25,31,40,.06),inset 0 1px 0 rgba(255,255,255,.9)}
+nav.tabs button{border-radius:20px;transition:background .2s}
+nav.tabs button.on{background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(25,31,40,.08),inset 0 1px 0 #fff}
 nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--faint);padding:4px 0}
 nav.tabs button.on{color:var(--text)}
 nav.tabs svg{width:24px;height:24px}
