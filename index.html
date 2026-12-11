@@ -172,6 +172,12 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .trow .pc{font-size:12px;color:var(--sub);margin-top:3px}
 .tnone{color:var(--sub);font-weight:500}
 .tclose{width:100%;margin-top:14px;height:50px;border-radius:14px;background:#f2f4f6;font-size:16px;font-weight:600;color:var(--text)}
+.hidechips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.hidechips button{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;background:#f2f4f6;font-size:13px;font-weight:600;color:var(--text)}
+.hidechips button i{width:8px;height:8px;border-radius:50%}
+.hidechips button.off{background:#fff;border:1px dashed #d1d6db;color:var(--faint);text-decoration:line-through;font-weight:500}
+.hidehint{font-size:12px;color:var(--faint);margin:0 2px 12px}
+.hidehint button{font-size:12px;color:var(--blue);font-weight:600;margin-left:4px}
 .grab{width:36px;height:5px;border-radius:3px;background:#d1d6db;margin:0 auto 12px}
 .seg{display:flex;background:#f2f4f6;border-radius:12px;padding:3px;margin-bottom:16px}
 .seg button{flex:1;padding:9px;border-radius:10px;font-size:15px;font-weight:600;color:var(--sub)}
@@ -592,13 +598,20 @@ function renderStats(){
   $$('#statSeg button').forEach(b=>b.classList.toggle('on', b.dataset.t===statType));
   const word = TYPE_WORD[statType];
   $('#statTitle').textContent = `카테고리별 ${word}`;
-  const txs = monthTx(cur.y,cur.m).filter(t=>t.type===statType);
+  const all = monthTx(cur.y,cur.m).filter(t=>t.type===statType);
+  const hid = HIDE[statType];
+  const txs = all.filter(t=>!hid.has(t.cat));
   const total = txs.reduce((a,t)=>a+t.amount,0);
+  // 카테고리 잠깐 가리기 칩 (사용자 요청) — 이번 달 기록이 있는 카테고리만
+  const seen = {}; all.forEach(t=>{ (seen[t.cat] ||= {amt:0,t}).amt += t.amount; });
+  const chipIds = Object.keys(seen).sort((a,b)=>seen[b].amt-seen[a].amt);
+  const chips = chipIds.length>1 || hid.size ? `<div class="hidechips">${chipIds.map(id=>`<button type="button" data-hide="${id}" class="${hid.has(id)?'off':''}">${hid.has(id)?'':`<i style="background:${catColor(statType,id)}"></i>`}${esc(catOf(seen[id].t).name)}</button>`).join('')}</div>
+    <p class="hidehint">${hid.size?`${hid.size}개 가림 · 다시 누르면 보여요 <button type="button" data-hide="*">모두 보기</button>`:'누르면 그 카테고리를 빼고 볼 수 있어요'}</p>` : '';
   const by = {};
   txs.forEach(t=>{ const g=(by[t.cat] ||= {amt:0,n:0,t,tags:{}}); g.amt+=t.amount; g.n++; (t.tags||[]).forEach(x=>{ const z=(g.tags[x] ||= {n:0,amt:0}); z.n++; z.amt+=t.amount; }); });
   const rows = Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt);
   const d = $('#donut');
-  if(!total){ d.innerHTML = `<div class="empty" style="padding:30px 0">이 달의 ${word} 기록이 없어요</div>`; }
+  if(!total){ d.innerHTML = chips + `<div class="empty" style="padding:30px 0">${all.length?'모두 가려져 있어요':`이 달의 ${word} 기록이 없어요`}</div>`; }
   else{
     const R=54, C=2*Math.PI*R; let off=0;
     const arcs = rows.map(([id,v])=>{
@@ -607,7 +620,7 @@ function renderStats(){
       off += len; return s;
     }).join('');
     const top = rows.slice(0,5);
-    d.innerHTML = `<div class="donut-wrap">
+    d.innerHTML = chips + `<div class="donut-wrap">
       <svg width="140" height="140" viewBox="0 0 140 140"><g transform="rotate(-90 70 70)">${arcs}</g>
         <text x="70" y="64" text-anchor="middle" font-size="11" fill="#6b7684">총 ${word}</text>
         <text x="70" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#191f28">${(total/10000>=1? (Math.round(total/1000)/10).toLocaleString('ko-KR')+'만':total.toLocaleString('ko-KR'))}원</text></svg>
@@ -672,7 +685,11 @@ function openTagStats(catId){
   $('#tdim').classList.add('show'); $('#tsheet').classList.add('show'); $('#tsheet').scrollTop = 0;
 }
 function closeTagStats(){ $('#tdim').classList.remove('show'); $('#tsheet').classList.remove('show'); }
-$('#donut').addEventListener('click', e=>{ const r=e.target.closest('[data-cat]'); if(r) openTagStats(r.dataset.cat); });
+const HIDE = {out:new Set(), in:new Set(), save:new Set()}; // 앱을 다시 열면 초기화
+$('#donut').addEventListener('click', e=>{
+  const h=e.target.closest('[data-hide]');
+  if(h){ const set=HIDE[statType], id=h.dataset.hide; if(id==='*') set.clear(); else set.has(id)?set.delete(id):set.add(id); renderStats(); return; }
+  const r=e.target.closest('[data-cat]'); if(r) openTagStats(r.dataset.cat); });
 $('#tdim').addEventListener('click', closeTagStats);
 $('#tsheet').addEventListener('click', e=>{ if(e.target.closest('#tclose')) closeTagStats(); });
 
