@@ -170,6 +170,13 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .trow .pb{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
 .trow .pb i{display:block;height:100%;border-radius:3px}
 .trow .pc{font-size:12px;color:var(--sub);margin-top:3px}
+.trow{cursor:pointer} .tgo{float:right;color:var(--blue);font-weight:600}
+.tlist{margin-top:8px;background:#f7f8fa;border-radius:12px;padding:4px 12px}
+.ti{display:flex;gap:10px;align-items:center;padding:9px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.ti:last-child{border-bottom:0}
+.ti .d{color:var(--sub);font-size:13px;flex:none;width:62px}
+.ti .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ti .a{font-weight:700;flex:none}
 .tnone{color:var(--sub);font-weight:500}
 .tclose{width:100%;margin-top:14px;height:50px;border-radius:14px;background:#f2f4f6;font-size:16px;font-weight:600;color:var(--text)}
 .hidechips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -658,7 +665,9 @@ function renderStats(){
 }
 
 // 통계에서 카테고리를 누르면 태그별 통계 (사용자 요청)
-function openTagStats(catId){
+let tsCat=null, tsTag=null;
+function openTagStats(catId, tag){
+  if(catId!==tsCat) tsTag=null; tsCat=catId; if(tag!==undefined) tsTag = tsTag===tag ? null : tag;
   const txs = monthTx(cur.y,cur.m).filter(t=>t.type===statType && t.cat===catId);
   if(!txs.length) return;
   const c = catOf(txs[0]), col = catColor(statType, catId);
@@ -678,20 +687,25 @@ function openTagStats(catId){
         <text x="70" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#191f28">${short}원</text></svg>
       <div class="legend">${rows.map(([x,z,cl])=>`<div><i style="background:${cl}"></i><span>${x?esc(x):'태그 없음'}</span><span>${Math.round(z.amt/total*100)}%</span></div>`).join('')}</div></div>`
     + `<div style="margin-top:12px">` + rows.map(([x,z,cl])=>{ const p=z.amt/total*100;
-      return `<div class="trow"><div class="nm"><span style="display:flex;align-items:center;gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${cl}"></i>${x?esc(x):'<span class="tnone">태그 없음</span>'}</span><span class="num">${won(Math.round(z.amt))}</span></div>
-        <div class="pc">${p.toFixed(1)}% · ${z.n}건</div></div>`; }).join('') + `</div>`
+      const open = tsTag===x;
+      const list = open ? txs.filter(t=> x ? (t.tags||[]).includes(x) : !(t.tags||[]).length).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created) : [];
+      const wd=['일','월','화','수','목','금','토'];
+      return `<div class="trow${open?' open':''}" data-trow="${esc(x)}"><div class="nm"><span style="display:flex;align-items:center;gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${cl}"></i>${x?esc(x):'<span class="tnone">태그 없음</span>'}</span><span class="num">${won(Math.round(z.amt))}</span></div>
+        <div class="pc">${p.toFixed(1)}% · ${z.n}건 <span class="tgo">${open?'접기 ⌃':'내역 보기 ⌄'}</span></div>
+        ${open?`<div class="tlist">${list.map(t=>{ const d=new Date(t.date+'T00:00:00'); return `<div class="ti"><span class="d">${d.getMonth()+1}/${d.getDate()} (${wd[d.getDay()]})</span><span class="m">${esc(t.memo||c.name)}${(t.tags||[]).length>1?(t.tags).map(g=>`<span class="tag">${esc(g)}</span>`).join(''):''}</span><span class="a num">${won(t.amount)}</span></div>`; }).join('')}</div>`:''}</div>`; }).join('') + `</div>`
     + (txs.some(t=>(t.tags||[]).length>1) ? `<p class="note" style="margin-top:8px">태그를 여러 개 단 기록은 금액을 태그 수만큼 나눠서 계산했어요.</p>` : '')
     + `<button class="tclose" id="tclose">닫기</button>`;
-  $('#tdim').classList.add('show'); $('#tsheet').classList.add('show'); $('#tsheet').scrollTop = 0;
+  if(!$('#tsheet').classList.contains('show')){ $('#tdim').classList.add('show'); $('#tsheet').classList.add('show'); $('#tsheet').scrollTop = 0; }
 }
-function closeTagStats(){ $('#tdim').classList.remove('show'); $('#tsheet').classList.remove('show'); }
+function closeTagStats(){ tsTag=null; $('#tdim').classList.remove('show'); $('#tsheet').classList.remove('show'); }
 const HIDE = {out:new Set(), in:new Set(), save:new Set()}; // 앱을 다시 열면 초기화
 $('#donut').addEventListener('click', e=>{
   const h=e.target.closest('[data-hide]');
   if(h){ const set=HIDE[statType], id=h.dataset.hide; if(id==='*') set.clear(); else set.has(id)?set.delete(id):set.add(id); renderStats(); return; }
   const r=e.target.closest('[data-cat]'); if(r) openTagStats(r.dataset.cat); });
 $('#tdim').addEventListener('click', closeTagStats);
-$('#tsheet').addEventListener('click', e=>{ if(e.target.closest('#tclose')) closeTagStats(); });
+$('#tsheet').addEventListener('click', e=>{ if(e.target.closest('#tclose')) return closeTagStats();
+  const r=e.target.closest('[data-trow]'); if(r && !e.target.closest('.tlist')){ const y=$('#tsheet').scrollTop; openTagStats(tsCat, r.dataset.trow); $('#tsheet').scrollTop=y; } });
 
 function renderSettings(){
   $('#budgetVal').textContent = db.budget>0 ? won(db.budget) : '설정 안 함';
