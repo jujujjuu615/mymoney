@@ -108,7 +108,8 @@ main{padding:4px 16px 16px}
 .add-sum b{color:var(--red);font-weight:600}
 #formHost{padding:18px 18px 12px}
 #formHost .btns{position:fixed;left:0;right:0;bottom:calc(62px + var(--safe-b));z-index:6;margin:0;padding:12px 20px 10px;background:linear-gradient(rgba(245,246,248,0),var(--bg) 35%)}
-#v-add{padding-bottom:70px}
+#v-add{padding-bottom:70px;padding-top:calc(var(--safe-t) + 16px)}
+#v-list .add-head{padding:0 4px 10px}
 #formHost .amt-in{margin-bottom:6px}
 .tag{display:inline-block;font-size:11px;font-weight:500;color:var(--sub);background:#f2f4f6;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
 .quick{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
@@ -290,9 +291,6 @@ h2.sec{font-size:17px;margin:0 0 12px}
 <main>
   <!-- 입력 (첫 화면) -->
   <section id="v-add">
-    <div class="add-head">
-      <div class="add-sum num" id="addSum"></div>
-    </div>
     <div class="card" id="formHost"><div id="form">
   <div class="seg" id="typeSeg">
     <button class="on out" data-t="out">지출</button>
@@ -314,6 +312,9 @@ h2.sec{font-size:17px;margin:0 0 12px}
 
   <!-- 내역 -->
   <section id="v-list" class="hidden">
+    <div class="add-head">
+      <div class="add-sum num" id="addSum"></div>
+    </div>
     <div class="card summary">
       <div class="bal-label">이번 달 남은 돈</div>
       <div class="bal num" id="sBal"></div>
@@ -558,8 +559,7 @@ function render(){
   const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
   $('#todayBtn').classList.toggle('hidden', isNow);
   $('header.top').classList.toggle('hidden', view==='set' || view==='add');
-  if(view==='add') renderAddSum();
-  if(view==='list') renderList();
+  if(view==='list'){ renderAddSum(); renderList(); }
   if(view==='stats') renderStats();
   if(view==='set') renderSettings();
 }
@@ -1001,7 +1001,13 @@ $('#resetAll').addEventListener('click', async ()=>{
 });
 
 // 새 버전 받아서 다시 열기 (서버 캐시를 건너뛰어요)
+// 새로고침해도 보던 화면·스크롤 그대로 (사용자 요청)
+const UI_KEY = 'gagyebu.ui';
+function saveUI(){ try{ sessionStorage.setItem(UI_KEY, JSON.stringify({view, filter, statType, catTab, cur, y:scrollY, t:Date.now()})); }catch(e){} }
+addEventListener('pagehide', saveUI);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') saveUI(); });
 async function hardRefresh(){
+  saveUI();
   try{ const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){}
   try{ await Promise.all(['./','./index.html'].map(u=>fetch(u,{cache:'reload'}))); }catch(e){}
   location.reload();
@@ -1024,6 +1030,16 @@ $('#addSum').addEventListener('click', e=>{ const b=e.target.closest('#refreshBt
 })();
 
 resetForm();
+(()=>{ try{
+  const u = JSON.parse(sessionStorage.getItem(UI_KEY)||'null'); if(!u) return;
+  if(['add','list','stats','set'].includes(u.view)) view = u.view;
+  if(u.filter) filter = u.filter; if(u.statType && db.cats[u.statType]) statType = u.statType; if(u.catTab && db.cats[u.catTab]) catTab = u.catTab;
+  if(u.cur && typeof u.cur.y==='number') cur = u.cur;
+  $$('nav.tabs button').forEach(x=>x.classList.toggle('on', x.dataset.v===view));
+  ['add','list','stats','set'].forEach(v=>$('#v-'+v).classList.toggle('hidden', v!==view));
+  $$('.filters .chip').forEach(x=>x.classList.toggle('on', x.dataset.f===filter));
+  if(u.y) requestAnimationFrame(()=>requestAnimationFrame(()=>scrollTo(0,u.y)));
+}catch(e){} })();
 render();
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
