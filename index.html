@@ -199,6 +199,8 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .tag-edit .quick{margin:0 0 8px}
 .tag-edit .quick b{font-weight:400;color:var(--faint);margin-left:2px}
 .tag-edit .addcat{margin-top:0}
+.tag-hint{font-size:12px;color:var(--faint);margin:8px 2px 0}
+.cat-del{display:block;margin:10px 0 0 auto;font-size:13px;color:var(--faint);padding:6px 2px}
 .addcat{display:flex;gap:8px;margin-top:10px}
 .addcat input{width:52px;min-width:0;flex:none;text-align:center}
 .addcat{align-items:center}
@@ -622,9 +624,10 @@ function renderSettings(){
   $('#catList').innerHTML = db.cats[catTab].map(c=>{
     const tg = c.tags||[], open = openCat===c.id;
     return `<div class="cat-edit${open?' open':''}" data-open="${c.id}"><div class="ic">${icon(c.emoji)}</div><div class="nm">${esc(c.name)}<small>${tg.length?'태그 '+tg.map(x=>esc(x[0])).join(' · '):'태그 없음'}</small></div>
-      <span class="chev">${open?'⌃':'⌄'}</span><button data-del="${c.id}" aria-label="삭제">×</button></div>`
-      + (open ? `<div class="tag-edit"><div class="quick">${tg.map((x,i)=>`<button type="button" data-tdel="${i}">${svg(x[1])}${esc(x[0])}<b>×</b></button>`).join('')}</div>
-      <div class="addcat"><input id="newTag" class="name" maxlength="8" placeholder="새 태그 이름"><button id="addTag" type="button">추가</button></div></div>` : '');
+      <span class="chev">${open?'⌃':'⌄'}</span></div>`
+      + (open ? `<div class="tag-edit"><div class="quick">${tg.map((x,i)=>`<button type="button" data-tdel="${i}">${svg(x[1])}${esc(x[0])}</button>`).join('')}</div>
+      <div class="addcat"><input id="newTag" class="name" maxlength="8" placeholder="새 태그 이름"><button id="addTag" type="button">추가</button></div>
+      <p class="tag-hint">태그를 누르면 지울 수 있어요</p><button type="button" class="cat-del" data-del="${c.id}">이 카테고리 삭제</button></div>` : '');
   }).join('');
 }
 
@@ -849,14 +852,14 @@ let openCat = null;
 $('#catList').addEventListener('click', async e=>{
   const c0 = db.cats[catTab].find(x=>x.id===openCat);
   const td = e.target.closest('[data-tdel]');
-  if(td && c0){ c0.tags.splice(+td.dataset.tdel,1); save(); renderSettings(); return; }
+  if(td && c0){ const i=+td.dataset.tdel; if(!await ask(`'${c0.tags[i][0]}' 태그를 지울까요?`,{ok:'삭제',danger:true})) return; c0.tags.splice(i,1); save(); renderSettings(); return; }
   if(e.target.closest('#addTag') && c0){
     const n=$('#newTag').value.trim(); if(!n){ toast('태그 이름을 입력하세요'); return; }
     if(c0.tags.some(x=>x[0]===n)){ toast('이미 있는 태그예요'); return; }
     c0.tags.push([n,'tag']); save(); renderSettings(); $('#newTag').focus(); return;
   }
-  if(e.target.closest('.tag-edit')) return;
   const b=e.target.closest('[data-del]');
+  if(!b && e.target.closest('.tag-edit')) return;
   if(!b){ const r=e.target.closest('[data-open]'); if(r){ openCat = openCat===r.dataset.open ? null : r.dataset.open; renderSettings(); } return; }
   const list=db.cats[catTab]; if(list.length<=1){ toast('카테고리는 하나 이상 있어야 해요'); return; }
   const c=list.find(x=>x.id===b.dataset.del);
