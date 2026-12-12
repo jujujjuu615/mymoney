@@ -107,8 +107,8 @@ main{padding:4px 16px 16px}
 .refresh.spin svg{animation:spin .8s linear infinite}
 .add-sum b{color:var(--red);font-weight:600}
 #formHost{padding:18px 18px 12px}
-#formHost .btns{position:fixed;left:0;right:0;bottom:calc(max(12px, var(--safe-b)) + 64px);z-index:6;margin:0;padding:12px 20px 10px;background:linear-gradient(rgba(245,246,248,0),var(--bg) 35%)}
-#v-add{padding-bottom:90px;padding-top:calc(var(--safe-t) + 16px)}
+#formHost .btns{margin-top:18px} /* 저장 버튼은 입력칸 바로 아래 (떠 있지 않게) */
+#v-add{padding-bottom:20px;padding-top:calc(var(--safe-t) + 16px)}
 #v-list .add-head{padding:0 4px 10px}
 #formHost .amt-in{margin-bottom:6px}
 .tag{display:inline-block;font-size:11px;font-weight:500;color:var(--sub);background:#f2f4f6;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
@@ -290,7 +290,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .card,.day{background:rgba(255,255,255,.68);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
   border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(25,31,40,.05)}
 header.top{background:rgba(245,246,248,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-#formHost .btns{background:none}
 .sheet,.modal .box,.cele-card{background:rgba(255,255,255,.86);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);
   border:1px solid rgba(255,255,255,.9)}
 .sheet{border-bottom:0}
