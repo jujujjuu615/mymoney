@@ -128,8 +128,18 @@ nav.tabs{position:fixed;left:14px;right:14px;bottom:max(12px, var(--safe-b));z-i
   backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
   border:1px solid rgba(255,255,255,.75);
   box-shadow:0 10px 30px rgba(25,31,40,.14),0 2px 6px rgba(25,31,40,.06),inset 0 1px 0 rgba(255,255,255,.9)}
-nav.tabs button{border-radius:20px;transition:background .2s}
-nav.tabs button.on{background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(25,31,40,.08),inset 0 1px 0 #fff}
+nav.tabs button{position:relative;z-index:1;border-radius:20px;transition:color .25s}
+/* 선택 표시가 미끄러지듯 이동 + 아이콘 살짝 튀기 (사용자 요청) */
+.tab-ind{position:absolute;top:7px;bottom:7px;left:0;width:0;border-radius:20px;z-index:0;pointer-events:none;
+  background:rgba(255,255,255,.75);box-shadow:0 2px 8px rgba(25,31,40,.08),inset 0 1px 0 #fff;
+  transition:transform .38s cubic-bezier(.3,1.35,.5,1),width .38s cubic-bezier(.3,1.35,.5,1)}
+nav.tabs button svg{transition:transform .2s}
+nav.tabs button:active svg{transform:scale(.88)}
+nav.tabs button.pop svg{animation:tabPop .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tabPop{0%{transform:scale(.8)}55%{transform:scale(1.16) translateY(-2px)}100%{transform:none}}
+main section.enter{animation:viewIn .26s ease-out}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tab-ind,nav.tabs button.pop svg,main section.enter{transition:none;animation:none}}
 nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--faint);padding:4px 0}
 nav.tabs button.on{color:var(--text)}
 nav.tabs svg{width:24px;height:24px}
@@ -404,6 +414,7 @@ header.top{background:rgba(245,246,248,.55);backdrop-filter:blur(16px);-webkit-b
 
 
 <nav class="tabs">
+  <span class="tab-ind" aria-hidden="true"></span>
   <button class="on" data-v="add"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 7.5v9M7.5 12h9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>입력</button>
   <button data-v="list"><svg viewBox="0 0 24 24"><rect x="3" y="2.5" width="18" height="19" rx="4" fill="currentColor"/><path d="M7.5 8h9M7.5 12h9M7.5 16h5.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>내역</button>
   <button data-v="stats"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3.06A9.5 9.5 0 1 0 20.94 13H11z"/><path d="M13 1.5v9.5h9.5A9.5 9.5 0 0 0 13 1.5z"/></svg>통계</button>
@@ -958,8 +969,12 @@ $('#prevM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m-1,1); c
 $('#nextM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m+1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#todayBtn').addEventListener('click', ()=>{ cur={y:now.getFullYear(),m:now.getMonth()}; render(); });
 $$('.filters .chip').forEach(b=>b.addEventListener('click',()=>{ filter=b.dataset.f; $$('.filters .chip').forEach(x=>x.classList.toggle('on',x===b)); renderList(); }));
-$$('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{ view=b.dataset.v; $$('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['add','list','stats','set'].forEach(v=>$('#v-'+v).classList.toggle('hidden', v!==view)); window.scrollTo(0,0); render(); }));
+function moveInd(){ const b=$('nav.tabs button.on'), ind=$('.tab-ind'); if(!b||!ind) return; ind.style.width=b.offsetWidth+'px'; ind.style.transform=`translateX(${b.offsetLeft}px)`; }
+addEventListener('resize', moveInd);
+function replay(el, cls){ el.classList.toggle(cls, false); void el.offsetWidth; el.classList.toggle(cls, true); }
+$$('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{ const same = view===b.dataset.v; view=b.dataset.v; $$('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['add','list','stats','set'].forEach(v=>$('#v-'+v).classList.toggle('hidden', v!==view)); window.scrollTo(0,0); render(); moveInd();
+  if(!same){ replay(b,'pop'); replay($('#v-'+view),'enter'); } }));
 // 좌우 스와이프로 달 이동
 (()=>{ let x0=null,y0=null; const m=$('main');
   m.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
@@ -1071,6 +1086,7 @@ resetForm();
   if(u.y) requestAnimationFrame(()=>requestAnimationFrame(()=>scrollTo(0,u.y)));
 }catch(e){} })();
 render();
+(()=>{ const ind=$('.tab-ind'); ind.style.transition='none'; moveInd(); requestAnimationFrame(()=>requestAnimationFrame(()=>{ ind.style.transition=''; })); })();
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
