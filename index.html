@@ -14,6 +14,52 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<script>
+/* ---------- 익명 사용 통계 (PostHog) ----------
+   보내는 것: 앱 열기·탭 이동·입력 단계 같은 '행동'과 화면 녹화(숫자·메모·입력칸은 가림).
+   보내지 않는 것: 금액, 메모, 카테고리·태그 이름 등 가계부 내용. 설정 > 사용 통계에서 끌 수 있어요. */
+!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset setPersonProperties".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+window.PH = (()=>{
+  const OFF_KEY = 'gagyebu.ph.off', INST_KEY = 'gagyebu.ph.installed';
+  // 배포 주소에서만 켜요 (미리보기·로컬에서는 기록 안 함)
+  const live = location.hostname === 'jujujjuu615.github.io';
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  let started = false;
+  const off = () => { try{ return localStorage.getItem(OFF_KEY)==='1'; }catch(e){ return false; } };
+  // 녹화: 입력칸은 모두 가리고, 글자 중 숫자(금액·날짜)는 •로, 메모·태그는 통째로 가려요
+  const maskText = (text, el) => {
+    if(el && el.closest && el.closest('.t1, #celeCat, .tag, #fQuick, #tbody')) return text.replace(/\S/g,'•');
+    return text.replace(/[0-9]/g,'•');
+  };
+  function start(){
+    if(started || !live) return; started = true;
+    posthog.init('phc_wufYwMpYAsNPR4itK8dH2Kcewg4XW7mWNHmmMcWSDDed', {
+      api_host: 'https://us.i.posthog.com',
+      person_profiles: 'always',
+      autocapture: false, rageclick: false, capture_dead_clicks: false, // 화면 글자를 이벤트로 보내지 않도록 자동 수집은 끔
+      capture_pageview: true, capture_pageleave: true,
+      disable_surveys: true,
+      session_recording: { maskAllInputs: true, maskTextSelector: '*', maskTextFn: maskText },
+    });
+    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v40' });
+    if(standalone){
+      posthog.setPersonProperties({ installed: true });
+      try{ if(!localStorage.getItem(INST_KEY)){ localStorage.setItem(INST_KEY, '1'); posthog.capture('app_installed'); } }catch(e){}
+    }
+    posthog.capture('app_opened', { launch: 'cold' });
+  }
+  function track(ev, props){ if(!started) return; try{ posthog.capture(ev, props); }catch(e){} }
+  function setEnabled(on){
+    try{ on ? localStorage.removeItem(OFF_KEY) : localStorage.setItem(OFF_KEY,'1'); }catch(e){}
+    if(!live) return;
+    if(on){ if(started) posthog.opt_in_capturing(); else start(); }
+    else if(started){ track('analytics_opted_out'); posthog.opt_out_capturing(); }
+  }
+  if(!off()) start();
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') track('app_opened', { launch: 'resume' }); });
+  return { track, setEnabled, enabled: () => !off(), live };
+})();
+</script>
 <style>
 :root{
   --bg:#f5f6f8; --card:#fff; --text:#191f28; --sub:#6b7684; --faint:#b0b8c1; --line:#eef0f3;
@@ -407,7 +453,8 @@ header.top{background:rgba(245,246,248,.55);backdrop-filter:blur(16px);-webkit-b
       <button class="set-item" id="exportCsv"><span>엑셀용 CSV 내보내기</span><span class="r">›</span></button>
       <button class="set-item danger" id="resetAll"><span>모든 데이터 지우기</span><span></span></button>
       <input type="file" id="fileIn" accept="application/json,.json" class="hidden">
-      <p class="note">기록은 이 아이폰의 Safari 저장공간에만 보관돼요. 서버로 전송되지 않아요. 홈 화면 앱을 지우거나 Safari 데이터를 지우면 사라질 수 있으니 가끔 백업 파일을 저장해 두세요.</p>
+      <button class="set-item" id="setAnalytics"><span>익명 사용 통계 보내기</span><span class="r" id="analyticsVal">켜짐</span></button>
+      <p class="note">기록은 이 아이폰의 Safari 저장공간에만 보관돼요. 금액·메모·카테고리 같은 가계부 내용은 서버로 전송되지 않아요. 앱 개선을 위해 어떤 화면을 쓰는지 같은 익명 사용 통계만 보내요(화면 녹화 시 숫자·메모는 가려져요). 원하지 않으면 위에서 끌 수 있어요. 홈 화면 앱을 지우거나 Safari 데이터를 지우면 사라질 수 있으니 가끔 백업 파일을 저장해 두세요.</p>
     </div>
   </section>
 </main>
@@ -830,7 +877,7 @@ function celebrate(t, cat){
   setTimeout(()=>$('#celeOk').focus({preventScroll:true}), 50);
 }
 function closeCele(){
-  const c = $('#cele'); if(c.classList.contains('hidden')) return;
+  const c = $('#cele'); if(c.classList.contains('hidden')) return; PH.track('celebration_closed');
   c.classList.add('out'); setTimeout(()=>{ c.classList.add('hidden'); $('#rain').innerHTML=''; }, 220);
 }
 $('#cele').addEventListener('click', e=>{ if(e.target.closest('.cele-card') && !e.target.closest('#celeOk')) return; closeCele(); });
@@ -840,7 +887,12 @@ function renderAddSum(){
   $('#addSum').innerHTML = `<span>오늘 지출 <b>${won(td)}</b> · 이번 달 지출 <b>${won(mo)}</b></span><button class="refresh" id="refreshBtn" aria-label="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg></button>`;
 }
 // 첫 화면 입력칸을 새로 비워요 (지출/수입 선택과 날짜는 유지)
+let fun = {};  // 이번 입력에서 보낸 퍼널 단계
+function funnel(step, props){ if(editing || fun[step]) return; fun[step]=1;
+  if(!fun.t0){ fun.t0=Date.now(); PH.track('entry_started', {type:fType}); }
+  if(step!=='start') PH.track(step, props); }
 function resetForm(keep){
+  fun = {};
   editing = null; fCat = null; fTags = [];
   if(!keep) fType = 'out';
   $('#fDate').value = ''; syncDate();
@@ -931,12 +983,13 @@ function syncDate(){ $('#fDateBox').classList.toggle('has', !!$('#fDate').value)
 
 $('#fAmt').addEventListener('input', e=>{
   const n = amtVal(); e.target.value = n ? n.toLocaleString('ko-KR') : ''; validate();
+  if(n>0) funnel('entry_amount_entered', {type:fType});
 });
 $('#fDate').addEventListener('change', ()=>{ syncDate(); validate(); });
 $('#fDate').addEventListener('input', syncDate);
 $('#fDateClr').addEventListener('click', ()=>{ $('#fDate').value=''; syncDate(); });
-$('#typeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fType=b.dataset.t; drawSheet(); });
-$('#fCats').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fCat=b.dataset.c; drawSheet();
+$('#typeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fType=b.dataset.t; drawSheet(); funnel('start'); });
+$('#fCats').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; fCat=b.dataset.c; drawSheet(); funnel('entry_category_selected', {type:fType});
   // 카테고리를 고르면 맨 아래로 스크롤 (사용자 요청)
   const sh = $('#sheet');
   if(sh.contains($('#fCats'))) sh.scrollTo({top: sh.scrollHeight, behavior:'smooth'});
@@ -946,15 +999,18 @@ $('#dim').addEventListener('click', closeSheet);
 $('#fSave').addEventListener('click', ()=>{
   const c = db.cats[fType].find(x=>x.id===fCat);
   const data = { type:fType, amount:amtVal(), cat:fCat, catName:c.name, catEmoji:c.emoji, date:$('#fDate').value || ymd(new Date()), memo:$('#fMemo').value.trim(), tags:[...fTags] };
-  if(editing){ Object.assign(editing, data); save(); toast('수정했어요'); closeSheet(); render(); return; }
+  if(editing){ Object.assign(editing, data); save(); PH.track('entry_edited', {type:data.type}); toast('수정했어요'); closeSheet(); render(); return; }
   db.tx.push({ id:uid(), created:Date.now(), ...data }); save();
+  // 금액·메모·카테고리 이름은 보내지 않고, 입력 방식만 보내요
+  PH.track('entry_saved', { type:data.type, has_memo:!!data.memo, tag_count:data.tags.length, custom_date:!!$('#fDate').value,
+    seconds_to_save: fun.t0 ? Math.round((Date.now()-fun.t0)/1000) : null, total_entries:db.tx.length });
   const [y,m] = data.date.split('-').map(Number); cur = {y, m:m-1};
   celebrate(data, c);
   resetForm(true); document.activeElement && document.activeElement.blur(); window.scrollTo(0,0); render();
 });
 $('#fDel').addEventListener('click', async ()=>{
   if(!editing || !await ask('이 내역을 삭제할까요?',{ok:'삭제',danger:true})) return;
-  db.tx = db.tx.filter(t=>t!==editing); save(); closeSheet(); render(); toast('삭제했어요');
+  db.tx = db.tx.filter(t=>t!==editing); save(); PH.track('entry_deleted'); closeSheet(); render(); toast('삭제했어요');
 });
 // 시트 아래로 끌어서 닫기
 (()=>{ let y0=null; const sh=$('#sheet');
@@ -964,7 +1020,7 @@ $('#fDel').addEventListener('click', async ()=>{
 })();
 
 /* ---------- 이벤트 ---------- */
-$('#list').addEventListener('click', e=>{ const b=e.target.closest('.tx'); if(!b) return; openSheet(db.tx.find(t=>t.id===b.dataset.id)); });
+$('#list').addEventListener('click', e=>{ const b=e.target.closest('.tx'); if(!b) return; PH.track('entry_edit_opened'); openSheet(db.tx.find(t=>t.id===b.dataset.id)); });
 $('#prevM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m-1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#nextM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m+1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#todayBtn').addEventListener('click', ()=>{ cur={y:now.getFullYear(),m:now.getMonth()}; render(); });
@@ -974,7 +1030,7 @@ addEventListener('resize', moveInd);
 function replay(el, cls){ el.classList.toggle(cls, false); void el.offsetWidth; el.classList.toggle(cls, true); }
 $$('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{ const same = view===b.dataset.v; view=b.dataset.v; $$('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
   ['add','list','stats','set'].forEach(v=>$('#v-'+v).classList.toggle('hidden', v!==view)); window.scrollTo(0,0); render(); moveInd();
-  if(!same){ replay(b,'pop'); replay($('#v-'+view),'enter'); } }));
+  if(!same){ replay(b,'pop'); replay($('#v-'+view),'enter'); PH.track('tab_viewed', {tab:view}); } }));
 // 좌우 스와이프로 달 이동
 (()=>{ let x0=null,y0=null; const m=$('main');
   m.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
@@ -1024,8 +1080,8 @@ function download(name, text, type){
   const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-$('#exportJson').addEventListener('click', ()=> download(`가계부-백업-${ymd(new Date())}.json`, JSON.stringify(db), 'application/json'));
-$('#exportCsv').addEventListener('click', ()=>{
+$('#exportJson').addEventListener('click', ()=> PH.track('backup_exported',{format:'json'}) || download(`가계부-백업-${ymd(new Date())}.json`, JSON.stringify(db), 'application/json'));
+$('#exportCsv').addEventListener('click', ()=>{ PH.track('backup_exported',{format:'csv'});
   const rows=[['날짜','구분','카테고리','금액','메모','태그']].concat(
     [...db.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date, TYPE_WORD[t.type]||'지출', catOf(t).name, t.amount, t.memo||'', (t.tags||[]).join(' ')]));
   const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -1036,13 +1092,16 @@ $('#fileIn').addEventListener('change', async e=>{
   const f=e.target.files[0]; if(!f) return;
   try{ const d=JSON.parse(await f.text()); if(!Array.isArray(d.tx)||!d.cats) throw 0;
     if(!await ask(`백업의 내역 ${d.tx.length}건으로 지금 데이터를 바꿀까요?`,{ok:'바꾸기'})) { e.target.value=''; return; }
-    db=migrate(d); save(); render(); toast('불러왔어요');
+    db=migrate(d); save(); render(); PH.track('backup_imported'); toast('불러왔어요');
   }catch(err){ toast('올바른 백업 파일이 아니에요'); }
   e.target.value='';
 });
+const drawAnalytics = () => { $('#analyticsVal').textContent = PH.enabled() ? '켜짐' : '꺼짐'; };
+drawAnalytics();
+$('#setAnalytics').addEventListener('click', ()=>{ const on=!PH.enabled(); PH.setEnabled(on); drawAnalytics(); toast(on?'사용 통계를 켰어요':'사용 통계를 껐어요'); });
 $('#resetAll').addEventListener('click', async ()=>{
   if(!await ask('모든 내역과 설정을 지울까요?\n되돌릴 수 없어요.',{ok:'모두 지우기',danger:true})) return;
-  localStorage.removeItem(KEY); db=load(); save(); render(); toast('초기화했어요');
+  localStorage.removeItem(KEY); db=load(); save(); render(); PH.track('data_reset'); toast('초기화했어요');
 });
 
 // 새 버전 받아서 다시 열기 (서버 캐시를 건너뛰어요)
@@ -1057,7 +1116,7 @@ async function hardRefresh(){
   try{ await Promise.all(['./','./index.html'].map(u=>fetch(u,{cache:'reload'}))); }catch(e){}
   location.reload();
 }
-$('#addSum').addEventListener('click', e=>{ const b=e.target.closest('#refreshBtn'); if(!b) return; b.classList.add('spin'); hardRefresh(); });
+$('#addSum').addEventListener('click', e=>{ const b=e.target.closest('#refreshBtn'); if(!b) return; b.classList.add('spin'); PH.track('refreshed',{method:'button'}); hardRefresh(); });
 // 맨 위에서 아래로 당기면 새로고침 (새 버전도 같이 받아와요)
 (()=>{ let y0=null, dy=0; const el=$('#ptr'), txt=$('#ptrTxt'), TH=70;
   const blocked = () => $('#sheet').classList.contains('show') || $('#tsheet').classList.contains('show') || !$('#modal').classList.contains('hidden') || !$('#cele').classList.contains('hidden');
@@ -1070,7 +1129,7 @@ $('#addSum').addEventListener('click', e=>{ const b=e.target.closest('#refreshBt
   addEventListener('touchend', async ()=>{ if(y0===null) return; y0=null;
     if(dy < TH){ reset(); return; }
     el.classList.add('spin'); txt.textContent='새로고침 중…'; el.querySelector('svg').style.transform='';
-    hardRefresh();
+    PH.track('refreshed',{method:'pull'}); hardRefresh();
   });
 })();
 
