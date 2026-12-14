@@ -41,7 +41,7 @@ window.PH = (()=>{
       disable_surveys: true,
       session_recording: { maskAllInputs: true, maskTextSelector: '*', maskTextFn: maskText },
     });
-    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v40' });
+    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v41' });
     if(standalone){
       posthog.setPersonProperties({ installed: true });
       try{ if(!localStorage.getItem(INST_KEY)){ localStorage.setItem(INST_KEY, '1'); posthog.capture('app_installed'); } }catch(e){}
@@ -116,6 +116,13 @@ main{padding:4px 16px 16px}
 .empty .big{font-size:40px;margin-bottom:8px}
 .add-head{padding:calc(var(--safe-t) + 14px) 4px 12px}
 .add-sum{font-size:14px !important}
+/* 첫 화면 최근 기록 (사용자 요청: 어디까지 적었는지 보이게) */
+.recent{padding:6px 0}
+.recent .day-h{align-items:center;padding:12px 18px 4px}
+.recent .day-h b{font-size:15px;color:var(--text)}
+.recent .more{font-size:13px;color:var(--blue);font-weight:600;padding:4px 0}
+.recent .rdate{color:var(--text);font-weight:600}
+.recent .rdate.today{color:var(--blue)}
 /* 당겨서 새로고침 */
 .ptr{position:fixed;left:50%;top:calc(var(--safe-t) + 6px);z-index:55;transform:translate(-50%,-70px);display:flex;align-items:center;gap:8px;
   background:#fff;border-radius:999px;padding:8px 14px 8px 10px;box-shadow:0 4px 16px rgba(0,0,0,.12);font-size:13px;color:var(--sub);font-weight:600;pointer-events:none;opacity:0}
@@ -383,6 +390,10 @@ header.top{background:rgba(245,246,248,.55);backdrop-filter:blur(16px);-webkit-b
     <button class="btn" id="fSave" disabled>저장</button>
   </div>
     </div></div>
+    <div class="day recent hidden" id="recentBox">
+      <div class="day-h"><b>최근 기록</b><button type="button" class="more" id="recentAll">전체 보기</button></div>
+      <div id="recentList"></div>
+    </div>
   </section>
 
   <!-- 내역 -->
@@ -636,9 +647,35 @@ function render(){
   const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
   $('#todayBtn').classList.toggle('hidden', isNow);
   $('header.top').classList.toggle('hidden', view==='set' || view==='add');
+  if(view==='add') renderRecent();
   if(view==='list'){ renderAddSum(); renderList(); }
   if(view==='stats') renderStats();
   if(view==='set') renderSettings();
+}
+
+function txRow(t, sub){
+  const c = catOf(t);
+  return `<button class="tx" data-id="${t.id}">
+          <div class="ic">${icon(c.emoji)}</div>
+          <div class="mid"><div class="t1">${esc(t.memo || c.name)}${(t.tags||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="t2">${sub || esc(c.name)}</div></div>
+          <div class="amt num ${t.type==='in'?'in':t.type==='save'?'sv':''}">${t.type==='in'?'+':t.type==='save'?'':'-'}${won(t.amount)}</div></button>`;
+}
+
+// 첫 화면: 가장 최근에 작성한 5개 (작성한 순서 기준), 날짜를 앞에 크게
+function renderRecent(){
+  const box = $('#recentBox');
+  const last = [...db.tx].sort((a,b)=> (b.created||0)-(a.created||0)).slice(0,5);
+  box.classList.toggle('hidden', !last.length);
+  if(!last.length) return;
+  const wd = ['일','월','화','수','목','금','토'];
+  const today = ymd(new Date()), yest = ymd(new Date(Date.now()-864e5));
+  $('#recentList').innerHTML = last.map(t=>{
+    const dt = new Date(t.date+'T00:00:00');
+    const rel = t.date===today ? ' · 오늘' : t.date===yest ? ' · 어제' : '';
+    const yr = dt.getFullYear()!==new Date().getFullYear() ? `${dt.getFullYear()}. ` : '';
+    const d = `<span class="rdate${t.date===today?' today':''}">${yr}${dt.getMonth()+1}월 ${dt.getDate()}일 (${wd[dt.getDay()]})${rel}</span>`;
+    return txRow(t, `${d} · ${esc(catOf(t).name)}`);
+  }).join('');
 }
 
 function renderList(){
@@ -672,13 +709,7 @@ function renderList(){
     const head = `${dt.getDate()}일 ${wd[dt.getDay()]}요일`;
     const tot = [s.i?`<span class="amt in">+${won(s.i)}</span>`:'', s.sv?`<span class="amt sv">저축 ${won(s.sv)}</span>`:'', s.o?`-${won(s.o)}`:''].filter(Boolean).join(' · ');
     return `<div class="day"><div class="day-h"><span>${head}</span><span class="num">${tot}</span></div>` +
-      g.map(t=>{
-        const c = catOf(t); const col = catColor(t.type,t.cat);
-        return `<button class="tx" data-id="${t.id}">
-          <div class="ic">${icon(c.emoji)}</div>
-          <div class="mid"><div class="t1">${esc(t.memo || c.name)}${(t.tags||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="t2">${esc(c.name)}</div></div>
-          <div class="amt num ${t.type==='in'?'in':t.type==='save'?'sv':''}">${t.type==='in'?'+':t.type==='save'?'':'-'}${won(t.amount)}</div></button>`;
-      }).join('') + `</div>`;
+      g.map(t=>txRow(t)).join('') + `</div>`;
   }).join('');
 }
 
@@ -1021,6 +1052,8 @@ $('#fDel').addEventListener('click', async ()=>{
 
 /* ---------- 이벤트 ---------- */
 $('#list').addEventListener('click', e=>{ const b=e.target.closest('.tx'); if(!b) return; PH.track('entry_edit_opened'); openSheet(db.tx.find(t=>t.id===b.dataset.id)); });
+$('#recentList').addEventListener('click', e=>{ const b=e.target.closest('.tx'); if(!b) return; PH.track('entry_edit_opened', {from:'recent'}); openSheet(db.tx.find(t=>t.id===b.dataset.id)); });
+$('#recentAll').addEventListener('click', ()=>{ PH.track('recent_see_all'); cur={y:now.getFullYear(),m:now.getMonth()}; $('nav.tabs button[data-v="list"]').click(); });
 $('#prevM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m-1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#nextM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m+1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#todayBtn').addEventListener('click', ()=>{ cur={y:now.getFullYear(),m:now.getMonth()}; render(); });
