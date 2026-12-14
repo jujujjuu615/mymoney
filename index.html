@@ -41,7 +41,7 @@ window.PH = (()=>{
       disable_surveys: true,
       session_recording: { maskAllInputs: true, maskTextSelector: '*', maskTextFn: maskText },
     });
-    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v41' });
+    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v42' });
     if(standalone){
       posthog.setPersonProperties({ installed: true });
       try{ if(!localStorage.getItem(INST_KEY)){ localStorage.setItem(INST_KEY, '1'); posthog.capture('app_installed'); } }catch(e){}
@@ -121,7 +121,10 @@ main{padding:4px 16px 16px}
 .recent .day-h{align-items:center;padding:12px 18px 4px}
 .recent .day-h b{font-size:15px;color:var(--text)}
 .recent .more{font-size:13px;color:var(--blue);font-weight:600;padding:4px 0}
-.recent .rdate{color:var(--text);font-weight:600}
+.recent .day-h b{color:#4e5968}
+.recent .tx .t1{color:#4e5968;font-weight:600}
+.recent .tx .amt:not(.in):not(.sv){color:#4e5968;font-weight:600}
+.recent .rdate{color:#4e5968;font-weight:600}
 .recent .rdate.today{color:var(--blue)}
 /* 당겨서 새로고침 */
 .ptr{position:fixed;left:50%;top:calc(var(--safe-t) + 6px);z-index:55;transform:translate(-50%,-70px);display:flex;align-items:center;gap:8px;
