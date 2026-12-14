@@ -41,7 +41,7 @@ window.PH = (()=>{
       disable_surveys: true,
       session_recording: { maskAllInputs: true, maskTextSelector: '*', maskTextFn: maskText },
     });
-    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v42' });
+    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v43' });
     if(standalone){
       posthog.setPersonProperties({ installed: true });
       try{ if(!localStorage.getItem(INST_KEY)){ localStorage.setItem(INST_KEY, '1'); posthog.capture('app_installed'); } }catch(e){}
@@ -677,7 +677,7 @@ function renderRecent(){
     const rel = t.date===today ? ' · 오늘' : t.date===yest ? ' · 어제' : '';
     const yr = dt.getFullYear()!==new Date().getFullYear() ? `${dt.getFullYear()}. ` : '';
     const d = `<span class="rdate${t.date===today?' today':''}">${yr}${dt.getMonth()+1}월 ${dt.getDate()}일 (${wd[dt.getDay()]})${rel}</span>`;
-    return txRow(t, `${d} · ${esc(catOf(t).name)}`);
+    return txRow(t, d);
   }).join('');
 }
 
