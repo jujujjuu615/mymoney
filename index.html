@@ -41,7 +41,7 @@ window.PH = (()=>{
       disable_surveys: true,
       session_recording: { maskAllInputs: true, maskTextSelector: '*', maskTextFn: maskText },
     });
-    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v43' });
+    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v44' });
     if(standalone){
       posthog.setPersonProperties({ installed: true });
       try{ if(!localStorage.getItem(INST_KEY)){ localStorage.setItem(INST_KEY, '1'); posthog.capture('app_installed'); } }catch(e){}
@@ -1027,7 +1027,14 @@ $('#fCats').addEventListener('click', e=>{ const b=e.target.closest('button'); i
   // 카테고리를 고르면 맨 아래로 스크롤 (사용자 요청)
   const sh = $('#sheet');
   if(sh.contains($('#fCats'))) sh.scrollTo({top: sh.scrollHeight, behavior:'smooth'});
-  else window.scrollTo({top: document.documentElement.scrollHeight, behavior:'smooth'});
+  else{
+    // 첫 화면: 맨 아래가 아니라 금액·메모·저장 버튼이 탭 바 위에 보일 만큼만 (사용자 요청)
+    const tab = $('nav.tabs').getBoundingClientRect().top;
+    const want = scrollY + $('#fSave').getBoundingClientRect().bottom - (tab - 16);
+    const cap = scrollY + $('#fAmt').getBoundingClientRect().top - 24; // 화면이 작아도 금액 칸은 가리지 않게
+    const top = Math.min(want, cap);
+    if(top > scrollY + 4) window.scrollTo({top, behavior:'smooth'});
+  }
 });
 $('#dim').addEventListener('click', closeSheet);
 $('#fSave').addEventListener('click', ()=>{
