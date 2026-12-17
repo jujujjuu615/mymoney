@@ -41,7 +41,7 @@ window.PH = (()=>{
       disable_surveys: true,
       session_recording: { maskAllInputs: true, maskTextSelector: '*', maskTextFn: maskText },
     });
-    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v44' });
+    posthog.register({ display_mode: standalone ? 'standalone' : 'browser', app_version: 'v45' });
     if(standalone){
       posthog.setPersonProperties({ installed: true });
       try{ if(!localStorage.getItem(INST_KEY)){ localStorage.setItem(INST_KEY, '1'); posthog.capture('app_installed'); } }catch(e){}
@@ -346,6 +346,11 @@ h2.sec{font-size:17px;margin:0 0 12px}
 .modal button{flex:1;height:46px;border-radius:12px;font-weight:700;font-size:15px;background:#f2f4f6;color:var(--sub)}
 .modal button.ok{background:var(--blue);color:#fff}
 .modal button.ok.danger{background:var(--red)}
+.modal .dgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}
+.modal .dgrid button{flex:none;height:36px;border-radius:10px;font-size:14px;font-weight:600;padding:0}
+.modal .dgrid button.on{background:var(--blue);color:#fff}
+.modal .dgrid button.last{grid-column:span 2}
+.monthnav .range{display:block;font-size:12px;font-weight:500;color:var(--sub);letter-spacing:0;margin-top:1px}
 
 /* ===== 은은한 글래스모피즘 (사용자 요청: 앱 전체, 과하지 않게) ===== */
 html{background:var(--bg)} body{background:transparent}
@@ -451,6 +456,7 @@ header.top{background:rgba(245,246,248,.55);backdrop-filter:blur(16px);-webkit-b
     <div class="card">
       <h2 class="sec">예산</h2>
       <button class="set-item" id="setBudget"><span>월 지출 예산</span><span class="r num" id="budgetVal">설정 안 함</span></button>
+      <button class="set-item" id="setStart"><span>한 달 시작일</span><span class="r num" id="startVal">매달 1일</span></button>
     </div>
     <div class="card">
       <h2 class="sec">카테고리</h2>
@@ -505,7 +511,7 @@ header.top{background:rgba(245,246,248,.55);backdrop-filter:blur(16px);-webkit-b
   </div>
 </div>
 <label class="haptic" id="hapticLbl" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
-<div class="modal hidden" id="modal"><div class="box"><p id="mMsg"></p><input id="mIn" class="num hidden" inputmode="numeric" autocomplete="off"><div class="row"><button id="mNo">취소</button><button id="mOk" class="ok">확인</button></div></div></div>
+<div class="modal hidden" id="modal"><div class="box"><p id="mMsg"></p><input id="mIn" class="num hidden" inputmode="numeric" autocomplete="off"><div id="mGrid" class="dgrid num hidden"></div><div class="row"><button id="mNo">취소</button><button id="mOk" class="ok">확인</button></div></div></div>
 
 <script>
 (() => {
@@ -615,7 +621,7 @@ const ymKey = (y,m) => `${y}-${pad(m+1)}`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const now = new Date();
-let cur = { y: now.getFullYear(), m: now.getMonth() };
+let cur = nowP(); // 시작일 기준 이번 기간
 let view = 'add', filter = 'all', catTab = 'out', statType = 'out';
 
 function catOf(t){
@@ -626,7 +632,18 @@ function catColor(type, id){
   const i = (db.cats[type]||[]).findIndex(c=>c.id===id);
   return PALETTE[(i<0?8:i) % PALETTE.length];
 }
-function monthTx(y,m){ const k = ymKey(y,m); return db.tx.filter(t=>t.date.startsWith(k)); }
+// 한 달 시작일 (사용자 요청, 기본 1일). 31은 '말일' — 달마다 마지막 날로 맞춰요.
+// cur {y,m}은 'm월 시작일부터 다음 달 시작일 전날까지'를 뜻해요.
+function startDay(){ return db.startDay || 1; }
+function pStart(y,m){ const dt=new Date(y,m,1); return new Date(dt.getFullYear(), dt.getMonth(), Math.min(startDay(), new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate())); }
+function pRange(y,m){ const a=pStart(y,m), n=pStart(y,m+1); const b=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1); return {a, b, from:ymd(a), to:ymd(b)}; }
+function periodOf(dateStr){ const [y,mo,d] = dateStr.split('-').map(Number); let m=mo-1;
+  if(ymd(new Date(y,m,d)) < pRange(y,m).from) m--; const dt=new Date(y,m,1); return {y:dt.getFullYear(), m:dt.getMonth()}; }
+// 기간 이름: 시작일이 16일 이후면 날짜 대부분이 다음 달이라 다음 달 이름으로 불러요 (11.25~12.24 → 12월)
+function pLabel(y,m){ const dt=new Date(y, m + (startDay()>15?1:0), 1); return {y:dt.getFullYear(), m:dt.getMonth()}; }
+function nowP(){ return periodOf(ymd(new Date())); }
+function isNowP(){ const p=nowP(); return cur.y===p.y && cur.m===p.m; }
+function monthTx(y,m){ const r = pRange(y,m); return db.tx.filter(t=>t.date>=r.from && t.date<=r.to); }
 function sums(list){ let i=0,o=0,sv=0; list.forEach(t=> t.type==='in'? i+=t.amount : t.type==='save'? sv+=t.amount : o+=t.amount); return {i,o,sv}; }
 
 function toast(msg){ const el=$('#toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),1800); }
@@ -634,7 +651,7 @@ function toast(msg){ const el=$('#toast'); el.textContent=msg; el.classList.add(
 function ask(msg, opt={}){
   return new Promise(res=>{
     const m=$('#modal'), inp=$('#mIn'), ok=$('#mOk'), no=$('#mNo');
-    $('#mMsg').textContent=msg; inp.classList.toggle('hidden', !('value' in opt));
+    $('#mMsg').textContent=msg; inp.classList.toggle('hidden', !('value' in opt)); $('#mGrid').classList.add('hidden');
     inp.value = opt.value ?? ''; ok.textContent = opt.ok || '확인'; ok.classList.toggle('danger', !!opt.danger);
     inp.oninput = () => { const n=parseInt(inp.value.replace(/[^0-9]/g,''),10); inp.value = n ? n.toLocaleString('ko-KR') : ''; };
     m.classList.remove('hidden'); if('value' in opt) setTimeout(()=>inp.focus(),50);
@@ -646,9 +663,10 @@ function ask(msg, opt={}){
 
 /* ---------- render ---------- */
 function render(){
-  $('#monthTitle').textContent = `${cur.y}년 ${cur.m+1}월`;
-  const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
-  $('#todayBtn').classList.toggle('hidden', isNow);
+  const r = pRange(cur.y,cur.m);
+  const L = pLabel(cur.y,cur.m);
+  $('#monthTitle').innerHTML = `${L.y}년 ${L.m+1}월` + (startDay()!==1 ? `<span class="range">${r.a.getMonth()+1}.${r.a.getDate()} ~ ${r.b.getMonth()+1}.${r.b.getDate()}</span>` : '');
+  $('#todayBtn').classList.toggle('hidden', isNowP());
   $('header.top').classList.toggle('hidden', view==='set' || view==='add');
   if(view==='add') renderRecent();
   if(view==='list'){ renderAddSum(); renderList(); }
@@ -709,7 +727,7 @@ function renderList(){
   box.innerHTML = Object.keys(groups).map(d=>{
     const dt = new Date(d+'T00:00:00');
     const g = groups[d]; const s = sums(g);
-    const head = `${dt.getDate()}일 ${wd[dt.getDay()]}요일`;
+    const head = `${startDay()!==1?(dt.getMonth()+1)+'월 ':''}${dt.getDate()}일 ${wd[dt.getDay()]}요일`; // 시작일을 바꾸면 두 달에 걸쳐서 월도 붙여요
     const tot = [s.i?`<span class="amt in">+${won(s.i)}</span>`:'', s.sv?`<span class="amt sv">저축 ${won(s.sv)}</span>`:'', s.o?`-${won(s.o)}`:''].filter(Boolean).join(' · ');
     return `<div class="day"><div class="day-h"><span>${head}</span><span class="num">${tot}</span></div>` +
       g.map(t=>txRow(t)).join('') + `</div>`;
@@ -760,7 +778,7 @@ function renderStats(){
   }
 
   // 6개월 막대
-  const months=[]; for(let k=5;k>=0;k--){ const dt=new Date(cur.y,cur.m-k,1); const s=sums(monthTx(dt.getFullYear(),dt.getMonth())); months.push({m:dt.getMonth(),y:dt.getFullYear(),...s}); }
+  const months=[]; for(let k=5;k>=0;k--){ const dt=new Date(cur.y,cur.m-k,1); const s=sums(monthTx(dt.getFullYear(),dt.getMonth())); months.push({m:pLabel(dt.getFullYear(),dt.getMonth()).m,y:dt.getFullYear(),...s}); }
   const max = Math.max(1,...months.map(x=>Math.max(x.i,x.o)));
   $('#bars').innerHTML = months.map((x,idx)=>`<div class="col ${idx===5?'cur':''}"><div class="pair">
       <i style="height:${x.i/max*100}%;background:var(--blue)"></i><i style="height:${x.o/max*100}%;background:var(--red)"></i></div>
@@ -768,13 +786,13 @@ function renderStats(){
 
   // 요약
   const mt = monthTx(cur.y,cur.m); const s = sums(mt);
-  const dim = new Date(cur.y,cur.m+1,0).getDate();
-  const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
-  const days = isNow ? now.getDate() : dim;
+  const pr = pRange(cur.y,cur.m), dayN = (a,b) => Math.round((b-a)/864e5)+1;
+  const tdy = new Date(); tdy.setHours(0,0,0,0);
+  const days = isNowP() ? dayN(pr.a, tdy) : dayN(pr.a, pr.b);
   const prev = months[4];
   let diff = '';
   if(prev.o>0){ const r=(s.o-prev.o)/prev.o*100; diff = `${r>=0?'+':''}${r.toFixed(0)}%`; }
-  $('#insight').innerHTML = `<h2 class="sec">${cur.m+1}월 요약</h2>
+  $('#insight').innerHTML = `<h2 class="sec">${pLabel(cur.y,cur.m).m+1}월 요약</h2>
     <div class="kv"><span>하루 평균 지출</span><span class="num">${won(s.o/Math.max(1,days))}</span></div>
     <div class="kv"><span>지난달 대비 지출</span><span class="num" style="color:${diff.startsWith('+')?'var(--red)':'var(--blue)'}">${diff||'-'}</span></div>
     <div class="kv"><span>저축</span><span class="num">${won(s.sv)}</span></div>
@@ -838,6 +856,7 @@ $('#tsheet').addEventListener('click', e=>{ if(e.target.closest('#tclose')) retu
 
 function renderSettings(){
   $('#budgetVal').textContent = db.budget>0 ? won(db.budget) : '설정 안 함';
+  $('#startVal').textContent = startDay()===31 ? '매달 말일' : `매달 ${startDay()}일`;
   $$('#catSeg button').forEach(b=>b.classList.toggle('on', b.dataset.t===catTab));
   $('#catList').innerHTML = db.cats[catTab].map(c=>{
     const tg = c.tags||[], open = openCat===c.id;
@@ -916,8 +935,8 @@ function closeCele(){
 }
 $('#cele').addEventListener('click', e=>{ if(e.target.closest('.cele-card') && !e.target.closest('#celeOk')) return; closeCele(); });
 function renderAddSum(){
-  const today = ymd(new Date()), mk = today.slice(0,7);
-  let td=0, mo=0; db.tx.forEach(t=>{ if(t.type!=='out') return; if(t.date===today) td+=t.amount; if(t.date.startsWith(mk)) mo+=t.amount; });
+  const today = ymd(new Date()), p = nowP(), r = pRange(p.y,p.m);
+  let td=0, mo=0; db.tx.forEach(t=>{ if(t.type!=='out') return; if(t.date===today) td+=t.amount; if(t.date>=r.from && t.date<=r.to) mo+=t.amount; });
   $('#addSum').innerHTML = `<span>오늘 지출 <b>${won(td)}</b> · 이번 달 지출 <b>${won(mo)}</b></span><button class="refresh" id="refreshBtn" aria-label="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg></button>`;
 }
 // 첫 화면 입력칸을 새로 비워요 (지출/수입 선택과 날짜는 유지)
@@ -941,7 +960,6 @@ function openSheet(tx){
   fCat = tx ? tx.cat : null;
   fTags = tx ? [...(tx.tags||[])] : [];
   $('#fAmt').value = tx ? tx.amount.toLocaleString('ko-KR') : '';
-  const isNow = cur.y===now.getFullYear() && cur.m===now.getMonth();
   $('#fDate').value = tx ? tx.date : ''; syncDate();
   $('#fMemo').value = tx ? (tx.memo||'') : '';
   $('#fDel').classList.toggle('hidden', !tx);
@@ -1045,7 +1063,7 @@ $('#fSave').addEventListener('click', ()=>{
   // 금액·메모·카테고리 이름은 보내지 않고, 입력 방식만 보내요
   PH.track('entry_saved', { type:data.type, has_memo:!!data.memo, tag_count:data.tags.length, custom_date:!!$('#fDate').value,
     seconds_to_save: fun.t0 ? Math.round((Date.now()-fun.t0)/1000) : null, total_entries:db.tx.length });
-  const [y,m] = data.date.split('-').map(Number); cur = {y, m:m-1};
+  cur = periodOf(data.date);
   celebrate(data, c);
   resetForm(true); document.activeElement && document.activeElement.blur(); window.scrollTo(0,0); render();
 });
@@ -1063,10 +1081,10 @@ $('#fDel').addEventListener('click', async ()=>{
 /* ---------- 이벤트 ---------- */
 $('#list').addEventListener('click', e=>{ const b=e.target.closest('.tx'); if(!b) return; PH.track('entry_edit_opened'); openSheet(db.tx.find(t=>t.id===b.dataset.id)); });
 $('#recentList').addEventListener('click', e=>{ const b=e.target.closest('.tx'); if(!b) return; PH.track('entry_edit_opened', {from:'recent'}); openSheet(db.tx.find(t=>t.id===b.dataset.id)); });
-$('#recentAll').addEventListener('click', ()=>{ PH.track('recent_see_all'); cur={y:now.getFullYear(),m:now.getMonth()}; $('nav.tabs button[data-v="list"]').click(); });
+$('#recentAll').addEventListener('click', ()=>{ PH.track('recent_see_all'); cur=nowP(); $('nav.tabs button[data-v="list"]').click(); });
 $('#prevM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m-1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
 $('#nextM').addEventListener('click', ()=>{ const d=new Date(cur.y,cur.m+1,1); cur={y:d.getFullYear(),m:d.getMonth()}; render(); });
-$('#todayBtn').addEventListener('click', ()=>{ cur={y:now.getFullYear(),m:now.getMonth()}; render(); });
+$('#todayBtn').addEventListener('click', ()=>{ cur=nowP(); render(); });
 $$('.filters .chip').forEach(b=>b.addEventListener('click',()=>{ filter=b.dataset.f; $$('.filters .chip').forEach(x=>x.classList.toggle('on',x===b)); renderList(); }));
 function moveInd(){ const b=$('nav.tabs button.on'), ind=$('.tab-ind'); if(!b||!ind) return; ind.style.width=b.offsetWidth+'px'; ind.style.transform=`translateX(${b.offsetLeft}px)`; }
 addEventListener('resize', moveInd);
@@ -1085,6 +1103,20 @@ $$('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{ const same = v
 $('#setBudget').addEventListener('click', async ()=>{
   const v = await ask('한 달 지출 예산 (비우면 해제)', {value: db.budget ? db.budget.toLocaleString('ko-KR') : ''});
   if(v===null) return; db.budget = parseInt(String(v).replace(/[^0-9]/g,''),10)||0; save(); render();
+});
+// 한 달 시작일 고르기: 1~28일, 말일
+$('#setStart').addEventListener('click', ()=>{
+  const m=$('#modal'), g=$('#mGrid'), ok=$('#mOk'), no=$('#mNo'); let pick = startDay();
+  $('#mMsg').textContent = '한 달 시작일\n월급날에 맞추면 그날부터 다음 월급 전날까지를 한 달로 봐요';
+  $('#mIn').classList.add('hidden'); ok.textContent='확인'; ok.classList.remove('danger');
+  const draw = () => { g.innerHTML = [...Array(28)].map((_,i)=>`<button type="button" data-d="${i+1}" class="${pick===i+1?'on':''}">${i+1}</button>`).join('')
+    + `<button type="button" data-d="31" class="last${pick===31?' on':''}">말일</button>`; };
+  draw(); g.classList.remove('hidden'); m.classList.remove('hidden');
+  g.onclick = e => { const b=e.target.closest('[data-d]'); if(!b) return; pick=+b.dataset.d; draw(); };
+  const done = v => { m.classList.add('hidden'); g.classList.add('hidden'); ok.onclick=no.onclick=g.onclick=null;
+    if(v && pick!==startDay()){ db.startDay = pick; save(); cur = nowP(); PH.track('month_start_changed', {start_day: pick}); toast(pick===31?'매달 말일부터 한 달로 볼게요':`매달 ${pick}일부터 한 달로 볼게요`); }
+    renderSettings(); };
+  ok.onclick = () => done(true); no.onclick = () => done(false);
 });
 $('#catSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; catTab=b.dataset.t; openCat=null; renderSettings(); });
 $('#statSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; statType=b.dataset.t; renderStats(); });
